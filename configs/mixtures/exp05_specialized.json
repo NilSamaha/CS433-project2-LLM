@@ -1,0 +1,8 @@
+{
+  "comment": "Exp05: domain-specialized pretraining token proportions",
+  "sources": {
+    "fineweb": 0.4,
+    "finemath": 0.3,
+    "codeparrot": 0.3
+  }
+}

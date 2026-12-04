@@ -1,14 +1,14 @@
 #!/bin/bash
 
-#SBATCH --job-name=RN-exp05
+#SBATCH --job-name=RN-exp11
 #SBATCH --account=cs-433
 #SBATCH --partition=l40s
 #SBATCH --qos=academic
 #SBATCH --gres=gpu:1
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=40G
-#SBATCH --time=08:00:00
-#SBATCH --output=exp05-%j.log
+#SBATCH --time=04:00:00
+#SBATCH --output=exp11-%j.log
 
 set -e
 
@@ -21,28 +21,28 @@ source .venv/bin/activate
 
 mkdir -p results
 
-echo "=== EXP05: SPECIALIZED PRETRAINING ==="
+echo "=== EXP11: SPECIALIZED PRETRAINING ==="
 
 echo "=== PRETRAINING ==="
 
 python -u -m scripts.base_train \
-    --depth=12 \
-    --aspect-ratio=64 \
+    --depth=10 \
+    --aspect-ratio=76 \
     --head-dim=128 \
     --max-seq-len=1024 \
     --window-pattern=L \
     --mixture=configs/mixtures/exp05_specialized.json \
-    --num-iterations=5040 \
+    --num-iterations=2520 \
     --batch-size=512 \
     --device-batch-size=32 \
-    --model-tag=d12_exp05_specialized \
+    --model-tag=d10_exp11_specialized \
     --run=dummy
 
 echo "=== SUPERVISED FINE-TUNING ==="
 
 python -u -m scripts.chat_sft \
-    --model-tag=d12_exp05_specialized \
-    --output-tag=d12_exp05_specialized \
+    --model-tag=d10_exp11_specialized \
+    --output-tag=d10_exp11_specialized \
     --mixture="gsm8k:4,mbpp:8,tinygsm:1,smoltalk:1" \
     --batch-size=512 \
     --device-batch-size=32 \
@@ -53,7 +53,7 @@ python -u -m scripts.chat_sft \
 echo "=== EVALUATION ==="
 
 python -u -m scripts.evaluate \
-    --model sft:d12_exp05_specialized \
-    --output results/d12_exp05_specialized.json
+    --model sft:d10_exp11_specialized \
+    --output results/d10_exp11_specialized.json
 
-echo "=== EXP05 COMPLETE ==="
+echo "=== EXP11 COMPLETE ==="

@@ -94,6 +94,11 @@ def build_model(checkpoint_dir, step, device, phase, tokenizer_dir=None):
     model_data = {k.removeprefix("_orig_mod."): v for k, v in model_data.items()}
     model_config_kwargs = meta_data["model_config"]
     _patch_missing_config_keys(model_config_kwargs)
+    if "mlp_variant" not in model_config_kwargs:
+        first_fc = model_data.get("transformer.h.0.mlp.c_fc.weight")
+        if first_fc is not None and first_fc.shape[0] != 4 * model_config_kwargs["n_embd"]:
+            model_config_kwargs["mlp_variant"] = "swiglu"
+            log0("Detected legacy SwiGLU dense MLP checkpoint")
     log0(f"Building model with config: {model_config_kwargs}")
     model_config = GPTConfig(**model_config_kwargs)
     _patch_missing_keys(model_data, model_config)

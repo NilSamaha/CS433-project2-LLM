@@ -42,7 +42,7 @@ from nanochat.compute import TOTAL_BUDGET_FLOPS, BUDGET_TOLERANCE, train_flops
 A100_FLOPS_PER_SEC = 1.72e14  # training throughput of the baseline (d12, bf16, SDPA) on one A100-80GB; ~55% MFU
 B_REF = 2**19 # tokens per step of the d12 reference (base_train's default batch: 512 sequences of 1,024 tokens)
 SFT_BATCH_SIZE = 512 # sequences per SFT step (the baseline's)
-MODEL_DEFAULTS = {"depth": 12, "aspect_ratio": 64, "head_dim": 128, "max_seq_len": 1024, "window_pattern": "L", "vocab_size": 32768}
+MODEL_DEFAULTS = {"depth": 12, "aspect_ratio": 64, "head_dim": 128, "max_seq_len": 1024, "window_pattern": "L", "vocab_size": 32768, "moe_experts": 0}
 
 # -----------------------------------------------------------------------------
 # Models and token counts
@@ -54,7 +54,8 @@ def build_model(spec):
     model_dim = -(-s["depth"] * s["aspect_ratio"] // s["head_dim"]) * s["head_dim"] # rounded up as in base_train
     num_heads = model_dim // s["head_dim"]
     config = GPTConfig(sequence_len=s["max_seq_len"], vocab_size=s["vocab_size"], n_layer=s["depth"],
-                       n_head=num_heads, n_kv_head=num_heads, n_embd=model_dim, window_pattern=s["window_pattern"])
+                       n_head=num_heads, n_kv_head=num_heads, n_embd=model_dim, window_pattern=s["window_pattern"],
+                       moe_experts=s.get("moe_experts", 0), moe_aux_loss_coef=s.get("moe_aux_loss_coef", 0.01))
     with torch.device("meta"):
         return GPT(config)
 
@@ -62,7 +63,7 @@ def build_model(spec):
 def scaling_params(model):
     """Transformer matrices + lm_head: the parameter count used for tokens/param ratios (as in base_train)."""
     counts = model.num_scaling_params()
-    return counts["transformer_matrices"] + counts["lm_head"]
+    return counts["active_transformer_matrices"] + counts["lm_head"]
 
 
 def default_batch_size(model, spec):
@@ -163,6 +164,8 @@ def training_flags(plan, report):
             if name not in started: # the first pretraining stage creates the model
                 arch = [f"--depth {spec['depth']}"] + [f"--{k.replace('_', '-')} {spec[k]}" for k in
                                                        ("aspect_ratio", "head_dim", "max_seq_len", "window_pattern") if spec[k] != MODEL_DEFAULTS[k]]
+                if spec.get("moe_experts", 0):
+                    arch.append(f"--moe-experts {spec['moe_experts']}")
                 lines.append((f"{name} {kind}", f"python -m scripts.base_train {' '.join(arch)} --num-iterations {steps} --batch-size {batch}", note))
             else: # later pretraining stages continue from the previous one
                 lines.append((f"{name} {kind}", f"python -m scripts.base_train --init-from <tag of the previous stage> "
@@ -238,6 +241,7 @@ def main():
     parser.add_argument("--head-dim", type=int, default=MODEL_DEFAULTS["head_dim"])
     parser.add_argument("--max-seq-len", type=int, default=MODEL_DEFAULTS["max_seq_len"])
     parser.add_argument("--window-pattern", type=str, default=MODEL_DEFAULTS["window_pattern"])
+    parser.add_argument("--moe-experts", type=int, default=0, choices=(0, 4))
     # training
     parser.add_argument("--tokens-per-param", type=float, default=12, help="pretraining tokens per scaling param (turned into base_train's --num-iterations)")
     parser.add_argument("--pretrain-tokens", type=float, default=None, help="pretraining tokens (overrides --tokens-per-param)")

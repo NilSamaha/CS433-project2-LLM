@@ -65,6 +65,9 @@ parser.add_argument("--aspect-ratio", type=int, default=64, help="model_dim = de
 parser.add_argument("--head-dim", type=int, default=128, help="target head dimension for attention")
 parser.add_argument("--max-seq-len", type=int, default=1024, help="max context length")
 parser.add_argument("--window-pattern", type=str, default="L", help="sliding window pattern tiled across layers: L=full, S=quarter context (e.g. 'SSSL'). Use S only with Flash Attention 3 (H100)")
+parser.add_argument("--moe-experts", type=int, default=0, choices=(0, 4), help="use four top-1 experts in alternating blocks (0 = dense)")
+parser.add_argument("--moe-aux-loss-coef", type=float, default=0.01)
+parser.add_argument("--mlp-variant", type=str, default="relu2", choices=("relu2", "swiglu"), help="dense MLP variant for checkpoint continuation")
 # Initialization
 parser.add_argument("--init-from", type=str, default=None, help="continue from a base checkpoint '<model_tag>[:<step>]' (architecture args are then taken from it)")
 # Training horizon (only one used, in order of precedence)
@@ -148,6 +151,8 @@ def build_model_meta(depth):
         sequence_len=args.max_seq_len, vocab_size=vocab_size,
         n_layer=depth, n_head=num_heads, n_kv_head=num_heads, n_embd=model_dim,
         window_pattern=args.window_pattern,
+        moe_experts=args.moe_experts, moe_aux_loss_coef=args.moe_aux_loss_coef,
+        mlp_variant=args.mlp_variant,
     )
     with torch.device("meta"):
         model_meta = GPT(config)
@@ -167,6 +172,10 @@ if args.init_from is not None:
     args.depth, args.max_seq_len, args.window_pattern = init_cfg["n_layer"], init_cfg["sequence_len"], init_cfg["window_pattern"]
     args.head_dim = init_cfg["n_embd"] // init_cfg["n_head"]
     args.aspect_ratio = init_cfg["n_embd"] // init_cfg["n_layer"] # rounds back up to n_embd in build_model_meta
+    args.moe_experts = init_cfg.get("moe_experts", 0)
+    args.moe_aux_loss_coef = init_cfg.get("moe_aux_loss_coef", 0.01)
+    first_fc = init_data.get("transformer.h.0.mlp.c_fc.weight")
+    args.mlp_variant = init_cfg.get("mlp_variant", "swiglu" if first_fc is not None and first_fc.shape[0] != 4 * init_cfg["n_embd"] else "relu2")
 
 # Build the model, move to device, init the weights
 model = build_model_meta(args.depth) # 1) Build on meta device (only shapes/dtypes, no data)
@@ -176,7 +185,7 @@ print0(f"Model config:\n{json.dumps(model_config_kwargs, indent=2)}")
 model.to_empty(device=device) # 2) All tensors get storage on target device but with uninitialized (garbage) data
 model.init_weights() # 3) All tensors get initialized
 if init_data is not None:
-    assert init_meta["model_config"] == model_config_kwargs, f"Architecture mismatch with --init-from checkpoint: {init_meta['model_config']}"
+    assert {**model_config_kwargs, **init_meta["model_config"]} == model_config_kwargs, f"Architecture mismatch with --init-from checkpoint: {init_meta['model_config']}"
     model.load_state_dict(init_data, strict=True, assign=True)
     del init_data
 
@@ -276,7 +285,7 @@ def disable_fp8(model):
 # Compile the model
 
 orig_model = model # original, uncompiled model, for saving raw model state_dict and for inference/evaluation (because the shapes may change shape)
-model = torch.compile(model, dynamic=False) # the inputs to model will never change shape so dynamic=False is safe
+model = model if model.config.moe_experts else torch.compile(model, dynamic=False) # sparse dispatch has data-dependent token counts
 
 # -----------------------------------------------------------------------------
 # Scaling laws and muP extrapolations to determine the optimal training horizon, batch size, learning rates, weight decay.
@@ -296,7 +305,7 @@ print0(f"Estimated FLOPs per token: {num_flops_per_token:e}")
 def get_scaling_params(m):
     # As for which params to use exactly, transformer matrices + lm_head gives cleanest scaling laws (see dev/LOG.md Jan 27, 2026)
     params_counts = m.num_scaling_params()
-    scaling_params = params_counts['transformer_matrices'] + params_counts['lm_head']
+    scaling_params = params_counts['active_transformer_matrices'] + params_counts['lm_head']
     return scaling_params
 num_scaling_params = get_scaling_params(model)
 ratio_for_scaling = 12 # the data:param ratio used for these extrapolations
@@ -584,6 +593,10 @@ while True:
     epoch = " ".join(f"{name}={s['epoch']}" for name, s in dataloader_state_dict["sources"].items())
     print0(f"step {step:05d}/{num_iterations:05d} ({pct_done:.2f}%) | loss: {debiased_smooth_loss:.6f} | lrm: {lrm:.2f} | dt: {dt * 1000:.2f}ms | tok/sec: {tok_per_sec:,} | bf16_mfu: {mfu:.2f} | epoch: {epoch} | total time: {total_training_time/60:.2f}m{eta_str}")
     if step % 100 == 0:
+        for layer, counts in orig_model.expert_utilization().items():
+            print0(f"expert utilization layer {layer}: " + ", ".join(
+                f"e{expert}={fraction:.1%}" for expert, fraction in
+                enumerate((counts.float() / counts.sum().clamp_min(1)).tolist())))
         log_data = {
             "step": step,
             "total_training_flops": flops_so_far,
@@ -594,6 +607,9 @@ while True:
             "train/tok_per_sec": tok_per_sec,
             "train/mfu": mfu,
             **{f"train/epoch/{name}": s["epoch"] for name, s in dataloader_state_dict["sources"].items()},
+            **{f"train/expert_utilization/layer_{layer}/expert_{expert}": fraction
+               for layer, counts in orig_model.expert_utilization().items()
+               for expert, fraction in enumerate((counts.float() / counts.sum().clamp_min(1)).tolist())},
         }
         wandb_run.log(log_data)
 

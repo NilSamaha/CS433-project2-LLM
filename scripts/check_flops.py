@@ -32,6 +32,7 @@ parser.add_argument("--head-dim", type=int, default=128)
 parser.add_argument("--max-seq-len", type=int, default=256)
 parser.add_argument("--window-pattern", type=str, default="L")
 parser.add_argument("--vocab-size", type=int, default=32768)
+parser.add_argument("--moe-experts", type=int, default=0, choices=(0, 4))
 parser.add_argument("--tolerance", type=float, default=0.05)
 args = parser.parse_args()
 
@@ -39,7 +40,8 @@ base_dim = args.depth * args.aspect_ratio
 model_dim = ((base_dim + args.head_dim - 1) // args.head_dim) * args.head_dim
 num_heads = model_dim // args.head_dim
 config = GPTConfig(sequence_len=args.max_seq_len, vocab_size=args.vocab_size, n_layer=args.depth,
-                   n_head=num_heads, n_kv_head=num_heads, n_embd=model_dim, window_pattern=args.window_pattern)
+                   n_head=num_heads, n_kv_head=num_heads, n_embd=model_dim, window_pattern=args.window_pattern,
+                   moe_experts=args.moe_experts)
 with torch.device("meta"):
     model = GPT(config)
 model.to_empty(device="cpu")

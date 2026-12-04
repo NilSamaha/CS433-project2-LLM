@@ -37,6 +37,9 @@ class GPTConfig:
     # Characters: L=long (full context), S=short (quarter context)
     # Examples: "L"=all full context, "SL"=alternating, "SSL"=two short then one long
     window_pattern: str = "SSSL"
+    moe_experts: int = 0 # 0 keeps the original dense checkpoint layout
+    moe_aux_loss_coef: float = 0.01
+    mlp_variant: str = "relu2" # legacy SwiGLU checkpoints specify "swiglu"
 
 
 def norm(x):
@@ -130,23 +133,72 @@ class CausalSelfAttention(nn.Module):
 
 
 class MLP(nn.Module):
-    def __init__(self, config):
+    def __init__(self, config, variant=None):
         super().__init__()
-        self.c_fc = Linear(config.n_embd, 4 * config.n_embd, bias=False)
-        self.c_proj = Linear(4 * config.n_embd, config.n_embd, bias=False)
+        self.variant = variant or config.mlp_variant
+        if self.variant == "relu2":
+            hidden = 4 * config.n_embd
+            self.c_fc = Linear(config.n_embd, hidden, bias=False)
+        elif self.variant == "swiglu":
+            hidden = (8 * config.n_embd) // 3
+            self.c_fc = Linear(config.n_embd, 2 * hidden, bias=False)
+        else:
+            raise ValueError(f"Unknown MLP variant: {self.variant}")
+        self.c_proj = Linear(hidden, config.n_embd, bias=False)
 
     def forward(self, x):
         x = self.c_fc(x)
-        x = F.relu(x).square()
+        if self.variant == "swiglu":
+            gate, value = x.chunk(2, dim=-1)
+            x = F.silu(gate) * value
+        else:
+            x = F.relu(x).square()
         x = self.c_proj(x)
         return x
+
+
+class SparseMoE(nn.Module):
+    """Top-1 routing: only the selected expert processes each token."""
+    def __init__(self, config):
+        super().__init__()
+        self.router = Linear(config.n_embd, config.moe_experts, bias=False)
+        self.experts = nn.ModuleList([MLP(config, variant="relu2") for _ in range(config.moe_experts)])
+        self.num_experts = config.moe_experts
+        self.aux_loss = None
+        self.utilization = None
+
+    def forward(self, x):
+        shape = x.shape
+        flat = x.reshape(-1, shape[-1])
+        probs = F.softmax(self.router(flat).float(), dim=-1)
+        choices = probs.argmax(dim=-1)
+        weights = probs.gather(1, choices[:, None]).to(flat.dtype)
+        counts = torch.bincount(choices, minlength=self.num_experts)
+        self.utilization = counts.detach()
+        # Switch-style loss: constant hard token fractions times differentiable
+        # mean router probabilities. Balanced routing has loss 1.
+        fractions = counts.to(probs.dtype) / flat.shape[0]
+        self.aux_loss = self.num_experts * (fractions * probs.mean(dim=0)).sum()
+        result = torch.zeros_like(flat)
+        for expert_idx, expert in enumerate(self.experts):
+            positions = torch.nonzero(choices == expert_idx, as_tuple=True)[0]
+            if positions.numel():
+                selected = flat.index_select(0, positions)
+                values = expert(selected) * weights.index_select(0, positions)
+                result = result.index_add(0, positions, values)
+            elif self.training:
+                # Muon stacks every matrix gradient, including an unused expert's.
+                # Touch one element per matrix to create a zero gradient without
+                # executing that expert's MLP.
+                result = result + 0.0 * (expert.c_fc.weight.flatten()[0] + expert.c_proj.weight.flatten()[0])
+        return result.view(shape)
 
 
 class Block(nn.Module):
     def __init__(self, config, layer_idx):
         super().__init__()
         self.attn = CausalSelfAttention(config, layer_idx)
-        self.mlp = MLP(config)
+        self.mlp = SparseMoE(config) if config.moe_experts and layer_idx % 2 == 1 else MLP(config)
 
     def forward(self, x, ve, cos_sin, window_size, kv_cache):
         x = x + self.attn(norm(x), ve, cos_sin, window_size, kv_cache)
@@ -229,8 +281,12 @@ class GPT(nn.Module):
             torch.nn.init.uniform_(block.attn.c_k.weight, -s, s)
             torch.nn.init.uniform_(block.attn.c_v.weight, -s, s)
             torch.nn.init.zeros_(block.attn.c_proj.weight) # projections are zero
-            torch.nn.init.uniform_(block.mlp.c_fc.weight, -s * 0.4, s * 0.4)  # 0.4x init scale for c_fc
-            torch.nn.init.zeros_(block.mlp.c_proj.weight)
+            mlps = block.mlp.experts if isinstance(block.mlp, SparseMoE) else (block.mlp,)
+            for mlp in mlps:
+                torch.nn.init.uniform_(mlp.c_fc.weight, -s * 0.4, s * 0.4)
+                torch.nn.init.zeros_(mlp.c_proj.weight)
+            if isinstance(block.mlp, SparseMoE):
+                torch.nn.init.normal_(block.mlp.router.weight, std=0.01)
 
         # Per-layer scalars
         # Per-layer resid init: stronger residual at early layers, weaker at deep layers
@@ -335,7 +391,7 @@ class GPT(nn.Module):
             window = window_size[0]  # (left, right) tuple, we use left
             effective_seq = t if window < 0 else min(window, t)
             attn_flops += 12 * h * q * effective_seq
-        num_flops_per_token = 6 * self.num_matmul_params() + attn_flops
+        num_flops_per_token = 6 * self.num_active_matmul_params() + attn_flops
         return num_flops_per_token
 
     def num_matmul_params(self):
@@ -348,6 +404,16 @@ class GPT(nn.Module):
         matmul_params = sum(m.weight.numel() for m in self.modules() if isinstance(m, Linear))
         return matmul_params
 
+    def num_active_matmul_params(self):
+        """Router and exactly one MLP expert per MoE layer, plus all dense matrices."""
+        d = self.config.n_embd
+        inactive = sum((m.num_experts - 1) * 8 * d * d for m in self.modules() if isinstance(m, SparseMoE))
+        return self.num_matmul_params() - inactive
+
+    def expert_utilization(self):
+        return {i: block.mlp.utilization for i, block in enumerate(self.transformer.h)
+                if isinstance(block.mlp, SparseMoE) and block.mlp.utilization is not None}
+
     def estimate_decode_flops(self, context_len):
         """
         Forward FLOPs to decode one token at a given context length during inference:
@@ -356,7 +422,7 @@ class GPT(nn.Module):
         h = self.config.n_head
         q = self.config.n_embd // self.config.n_head
         attn_flops = sum(4 * h * q * min(context_len, window) for window, _ in self.window_sizes)
-        decode_flops = 2 * self.num_matmul_params() + attn_flops
+        decode_flops = 2 * self.num_active_matmul_params() + attn_flops
         return decode_flops
 
     def estimate_prefill_flops(self, num_tokens):
@@ -368,7 +434,7 @@ class GPT(nn.Module):
             w = min(window, num_tokens)
             attended_tokens = w * (w + 1) // 2 + (num_tokens - w) * w # ramp up to w, then flat
             attn_flops += 4 * h * q * attended_tokens
-        prefill_flops = 2 * self.num_matmul_params() * num_tokens + attn_flops
+        prefill_flops = 2 * self.num_active_matmul_params() * num_tokens + attn_flops
         return prefill_flops
 
     def kv_bytes_per_token(self):
@@ -414,6 +480,7 @@ class GPT(nn.Module):
             'transformer_matrices': transformer_matrices,
             'scalars': scalars,
             'total': total,
+            'active_transformer_matrices': transformer_matrices - (self.num_matmul_params() - self.num_active_matmul_params()),
         }
 
     def setup_optimizer(self, unembedding_lr=0.004, embedding_lr=0.2, matrix_lr=0.02, weight_decay=0.0, scalar_lr=0.5):
@@ -524,6 +591,9 @@ class GPT(nn.Module):
         if targets is not None:
             # training: given the targets, compute and return the loss
             loss = F.cross_entropy(logits.view(-1, logits.size(-1)), targets.view(-1), ignore_index=-1, reduction=loss_reduction)
+            if self.config.moe_experts and loss_reduction != 'none':
+                aux = sum(block.mlp.aux_loss for block in self.transformer.h if isinstance(block.mlp, SparseMoE))
+                loss = loss + self.config.moe_aux_loss_coef * aux / sum(isinstance(block.mlp, SparseMoE) for block in self.transformer.h)
             return loss
         else:
             # inference: just return the logits directly

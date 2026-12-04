@@ -127,7 +127,7 @@ for name, fallback, source in [
         print0(f"Using {name}={arg_val}")
 
 orig_model = model
-model = torch.compile(model, dynamic=False)
+model = model if model.config.moe_experts else torch.compile(model, dynamic=False)
 depth = model.config.n_layer
 num_flops_per_token = model.estimate_flops()
 tokens_per_fwdbwd = args.device_batch_size * args.max_seq_len # tokens per iteration for a single rank
@@ -472,6 +472,10 @@ while True:
         total_training_time += dt # only count the time after the first 10 steps
     print0(f"step {step:05d} ({pct_done:.2f}%) | loss: {debiased_smooth_loss:.6f} | lrm: {lrm:.2f} | dt: {dt * 1000:.2f}ms | tok/sec: {tok_per_sec:,} | mfu: {mfu:.2f} | epoch: {current_epoch} | total time: {total_training_time/60:.2f}m")
     if step % 10 == 0:
+        for layer, counts in orig_model.expert_utilization().items():
+            print0(f"expert utilization layer {layer}: " + ", ".join(
+                f"e{expert}={fraction:.1%}" for expert, fraction in
+                enumerate((counts.float() / counts.sum().clamp_min(1)).tolist())))
         wandb_run.log({
             "step": step,
             "total_training_flops": flops_so_far,
@@ -482,6 +486,9 @@ while True:
             "train/tok_per_sec": tok_per_sec,
             "train/mfu": mfu,
             "train/epoch": current_epoch,
+            **{f"train/expert_utilization/layer_{layer}/expert_{expert}": fraction
+               for layer, counts in orig_model.expert_utilization().items()
+               for expert, fraction in enumerate((counts.float() / counts.sum().clamp_min(1)).tolist())},
         })
 
     # The garbage collector spends ~500ms scanning for cycles quite frequently.

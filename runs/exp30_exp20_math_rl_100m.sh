@@ -20,7 +20,13 @@ source_checkpoint="$NANOCHAT_BASE_DIR/chatsft_checkpoints/$source_tag"
 output_tag=d12_exp30_exp20_math_rl_100m
 target_checkpoint="$NANOCHAT_BASE_DIR/chatrl_checkpoints/$output_tag"
 result_file="results/$output_tag.json"
-for file in "$source_checkpoint/model_000085.pt" "$source_checkpoint/meta_000085.json" +            "$NANOCHAT_BASE_DIR/data/rl/gsm8k/manifest.json" +            "$NANOCHAT_BASE_DIR/data/rl/gsm8k/train.jsonl"; do
+required_files=(
+    "$source_checkpoint/model_000085.pt"
+    "$source_checkpoint/meta_000085.json"
+    "$NANOCHAT_BASE_DIR/data/rl/gsm8k/manifest.json"
+    "$NANOCHAT_BASE_DIR/data/rl/gsm8k/train.jsonl"
+)
+for file in "${required_files[@]}"; do
     [[ -f "$file" ]] || { echo "Missing required file: $file" >&2; exit 1; }
 done
 [[ ! -e "$target_checkpoint" ]] || { echo "Checkpoint target already exists: $target_checkpoint" >&2; exit 1; }
@@ -38,6 +44,6 @@ print(f"Verified SFT step 85 and parent ledger: {ledger['train_flops']:.6e} FLOP
 PY
 mkdir -p results
 
-python -u -m scripts.chat_rl +    --source=sft --model-tag="$source_tag" --model-step=85 +    --output-tag="$output_tag" --math-tokens=100000000 --code-tokens=0 --run=dummy
+python -u -m scripts.chat_rl --source=sft --model-tag="$source_tag" --model-step=85 --output-tag="$output_tag" --math-tokens=100000000 --code-tokens=0 --run=dummy
 
 python -u -m scripts.evaluate --model "rl:$output_tag" --output "$result_file"

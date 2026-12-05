@@ -1,0 +1,8 @@
+{
+  "comment": "Exp16: math-heavy pretraining mixture",
+  "sources": {
+    "fineweb": 0.2,
+    "finemath": 0.6,
+    "codeparrot": 0.2
+  }
+}

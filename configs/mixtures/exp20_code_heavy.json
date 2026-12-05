@@ -1,0 +1,7 @@
+{
+  "comment": "Exp20: code-heavy FineMath and CodeParrot pretraining mixture",
+  "sources": {
+    "finemath": 0.3,
+    "codeparrot": 0.7
+  }
+}

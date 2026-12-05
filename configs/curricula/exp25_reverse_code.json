@@ -1,0 +1,7 @@
+{
+  "stages": [
+    {"steps": 630, "sources": {"finemath": 0.1, "codeparrot": 0.9}},
+    {"steps": 1260, "sources": {"finemath": 0.3, "codeparrot": 0.7}},
+    {"steps": 630, "sources": {"finemath": 0.5, "codeparrot": 0.5}}
+  ]
+}

@@ -8,6 +8,8 @@ Mixture sampling:
      the token proportions of the stream at the mixture weights (measured before packing).
    - When a source is exhausted it restarts from the beginning (epoch += 1 for that source).
      Watch the per-source epoch counters in the training logs to see how often you repeat data!
+   - With optional curriculum stages, source selection feeds back the actual packed
+     input-token counts for each stage; source iterators and buffered documents persist.
 
 BOS-aligned bestfit packing (unchanged from nanochat):
    - Every row starts with BOS token
@@ -21,6 +23,7 @@ import pyarrow.parquet as pq
 
 from nanochat.common import get_dist_info
 from nanochat.dataset import list_parquet_files
+from nanochat.curriculum import stage_for_step
 
 def _source_batches(name, split, resume_state, tokenizer_batch_size):
     """
@@ -66,7 +69,7 @@ def tokenizing_distributed_data_loader_with_state_bos_bestfit(
     tokenizer, B, T, split, mixture,
     tokenizer_threads=4, tokenizer_batch_size=128,
     device="cuda", resume_state_dict=None,
-    buffer_size=1000
+    buffer_size=1000, curriculum_stages=None, microbatches_per_step=1
 ):
     """
     BOS-aligned dataloader with Best-Fit Cropping over a mixture of sources.
@@ -97,16 +100,37 @@ def tokenizing_distributed_data_loader_with_state_bos_bestfit(
         source_tokens.update({k: v for k, v in resume_state_dict["tokens"].items() if k in source_tokens})
     bos_token = tokenizer.get_bos_token_id()
     doc_buffer = []
+    curriculum = curriculum_stages is not None
+    if curriculum:
+        assert split == "train" and microbatches_per_step > 0
+        assert {name for name, _ in mixture} == {name for name, _ in curriculum_stages[0].mixture}
+        packed_by_stage = [{name: 0 for name, _ in mixture} for _ in curriculum_stages]
+        if resume_state_dict is not None and "packed_tokens_by_stage" in resume_state_dict:
+            packed_by_stage = [dict(counts) for counts in resume_state_dict["packed_tokens_by_stage"]]
+        buffered_tokens = {name: 0 for name, _ in mixture}
+        emitted_batches = resume_state_dict.get("emitted_batches", 0) if resume_state_dict else 0
+        active_stage = -1
 
     def refill_buffer():
         # pick the source that is most behind its target share of tokens
-        total_tokens = sum(source_tokens.values())
-        name = max(mixture, key=lambda nw: nw[1] * (total_tokens + 1) - source_tokens[nw[0]])[0]
+        if curriculum:
+            weights = curriculum_stages[active_stage].mixture
+            # The packing policy favors long documents. Feed back *packed* tokens,
+            # with a small reservation for buffered documents, to hit the output mix.
+            pressure = {name: packed_by_stage[active_stage][name] + 0.1 * buffered_tokens[name]
+                        for name, _ in weights}
+            total_tokens = sum(pressure.values())
+            name = max(weights, key=lambda nw: nw[1] * (total_tokens + 1) - pressure[nw[0]])[0]
+        else:
+            total_tokens = sum(source_tokens.values())
+            name = max(mixture, key=lambda nw: nw[1] * (total_tokens + 1) - source_tokens[nw[0]])[0]
         doc_batch, source_states[name] = next(iterators[name])
         token_lists = tokenizer.encode(doc_batch, prepend=bos_token, num_threads=tokenizer_threads)
         for tokens in token_lists:
-            doc_buffer.append(tokens)
+            doc_buffer.append((tokens, name) if curriculum else tokens)
             source_tokens[name] += len(tokens)
+            if curriculum:
+                buffered_tokens[name] += len(tokens)
 
     # Pre-allocate buffers once: layout is [inputs (B*T) | targets (B*T)]
     # This gives us contiguous views and a single HtoD transfer
@@ -120,6 +144,11 @@ def tokenizing_distributed_data_loader_with_state_bos_bestfit(
     targets = gpu_buffer[B * T:].view(B, T)
 
     while True:
+        if curriculum:
+            stage_index = stage_for_step(curriculum_stages, emitted_batches // microbatches_per_step)
+            if stage_index != active_stage:
+                active_stage = stage_index
+                # Buffered documents and the per-source iterators stay in place.
         for row_idx in range(B):
             pos = 0
             while pos < row_capacity:
@@ -132,22 +161,33 @@ def tokenizing_distributed_data_loader_with_state_bos_bestfit(
                 # Find largest doc that fits entirely
                 best_idx = -1
                 best_len = 0
-                for i, doc in enumerate(doc_buffer):
+                for i, item in enumerate(doc_buffer):
+                    doc = item[0] if curriculum else item
                     doc_len = len(doc)
                     if doc_len <= remaining and doc_len > best_len:
                         best_idx = i
                         best_len = doc_len
 
                 if best_idx >= 0:
-                    doc = doc_buffer.pop(best_idx)
+                    item = doc_buffer.pop(best_idx)
+                    doc, name = item if curriculum else (item, None)
                     doc_len = len(doc)
+                    if curriculum:
+                        buffered_tokens[name] -= doc_len
                     row_buffer[row_idx, pos:pos + doc_len] = torch.tensor(doc, dtype=torch.long)
+                    if curriculum:
+                        packed_by_stage[active_stage][name] += max(0, min(doc_len, T - pos))
                     pos += doc_len
                 else:
                     # No doc fits - crop shortest in buffer to fill remaining and minimize waste
-                    shortest_idx = min(range(len(doc_buffer)), key=lambda i: len(doc_buffer[i]))
-                    doc = doc_buffer.pop(shortest_idx)
+                    shortest_idx = min(range(len(doc_buffer)), key=lambda i: len(doc_buffer[i][0] if curriculum else doc_buffer[i]))
+                    item = doc_buffer.pop(shortest_idx)
+                    doc, name = item if curriculum else (item, None)
+                    if curriculum:
+                        buffered_tokens[name] -= len(doc)
                     row_buffer[row_idx, pos:pos + remaining] = torch.tensor(doc[:remaining], dtype=torch.long)
+                    if curriculum:
+                        packed_by_stage[active_stage][name] += max(0, min(remaining, T - pos))
                     pos += remaining
 
         # Copy to pinned CPU buffer, then single HtoD transfer
@@ -158,6 +198,10 @@ def tokenizing_distributed_data_loader_with_state_bos_bestfit(
             "sources": {name: dict(s) for name, s in source_states.items()},
             "tokens": dict(source_tokens),
         }
+        if curriculum:
+            emitted_batches += 1
+            state_dict["packed_tokens_by_stage"] = [dict(counts) for counts in packed_by_stage]
+            state_dict["emitted_batches"] = emitted_batches
 
         # Single HtoD copy into persistent GPU buffer and yield
         gpu_buffer.copy_(cpu_buffer, non_blocking=use_cuda)

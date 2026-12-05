@@ -36,7 +36,11 @@ from tasks.eval_suite import load_suite, format_summary
 from tasks.registry import build_sft_mixture, mixture_sources
 from nanochat.datapipe import fingerprints
 import random
+import hashlib
+import json
+from collections import Counter
 from dataclasses import asdict
+from nanochat.sft_curriculum import family_for_index, difficulty, build_order, minibatch_orders, inventory_hash
 
 # -----------------------------------------------------------------------------
 # CLI arguments
@@ -74,6 +78,8 @@ parser.add_argument("--val-suite", type=str, default="data/val", help="validatio
 parser.add_argument("--save-every", type=int, default=-1, help="save a checkpoint every N steps (-1 = only at the end)")
 # Data mixture
 parser.add_argument("--mixture", type=str, default="gsm8k:4,mbpp:8,tinygsm:1,smoltalk:1", help="SFT mixture over built SFT sources, see tasks/registry.py")
+parser.add_argument("--curriculum-order", choices=("easy", "hard", "random"), default=None, help="optional fixed-packed-minibatch presentation order")
+parser.add_argument("--curriculum-seed", type=int, default=42, help="seed for random minibatch order")
 args = parser.parse_args()
 user_config = vars(args).copy()
 # -----------------------------------------------------------------------------
@@ -191,7 +197,7 @@ GreedySolver = load_solver_class("solvers/default.py")
 last_step = False # we will toggle this to True when we reach the end of the training dataset
 approx_progress = 0.0 # will go from 0 to 1 over the course of the epoch
 current_epoch = 1 # track epoch for logging
-def sft_data_generator_bos_bestfit(split, buffer_size=100):
+def sft_data_generator_bos_bestfit(split, buffer_size=100, capture=None):
     """
     BOS-aligned dataloader for SFT with bestfit-pad packing.
 
@@ -222,7 +228,11 @@ def sft_data_generator_bos_bestfit(split, buffer_size=100):
             # truncate to the row capacity: a longer conversation would never fit in a row, and once the buffer
             # is full of such conversations every row would be pure padding (NaN loss, no progress)
             ids, mask = tokenizer.render_conversation(conversation, max_tokens=row_capacity)
-            conv_buffer.append((ids, mask))
+            if capture is None:
+                conv_buffer.append((ids, mask))
+            else:
+                family, identity = family_for_index(dataset, cursor)
+                conv_buffer.append((ids, mask, family, difficulty(conversation, family), identity))
             cursor += ddp_world_size
             if cursor >= dataset_size:
                 cursor = cursor % dataset_size
@@ -233,9 +243,11 @@ def sft_data_generator_bos_bestfit(split, buffer_size=100):
         rows = []
         mask_rows = []
         row_lengths = []  # Track actual content length (excluding padding) for each row
+        feature_rows = [] if capture is not None else None
         for _ in range(args.device_batch_size):
             row = []
             mask_row = []
+            row_features = []
             padded = False
             while len(row) < row_capacity:
                 # Ensure buffer has conversations
@@ -247,7 +259,8 @@ def sft_data_generator_bos_bestfit(split, buffer_size=100):
                 # Find largest conversation that fits entirely
                 best_idx = -1
                 best_len = 0
-                for i, (conv, _) in enumerate(conv_buffer):
+                for i, item in enumerate(conv_buffer):
+                    conv = item[0]
                     conv_len = len(conv)
                     if conv_len <= remaining and conv_len > best_len:
                         best_idx = i
@@ -255,9 +268,12 @@ def sft_data_generator_bos_bestfit(split, buffer_size=100):
 
                 if best_idx >= 0:
                     # Found a conversation that fits - use it entirely
-                    conv, conv_mask = conv_buffer.pop(best_idx)
+                    item = conv_buffer.pop(best_idx)
+                    conv, conv_mask = item[:2]
                     row.extend(conv)
                     mask_row.extend(conv_mask)
+                    if capture is not None:
+                        row_features.append((item[2], item[3], len(conv), item[4]))
                     consumed += ddp_world_size  # Track actual consumption
                 else:
                     # No conversation fits - pad the remainder instead of cropping
@@ -275,6 +291,8 @@ def sft_data_generator_bos_bestfit(split, buffer_size=100):
                 row_lengths.append(row_capacity)
             rows.append(row[:row_capacity])
             mask_rows.append(mask_row[:row_capacity])
+            if capture is not None:
+                feature_rows.append(row_features)
 
         # Stopping condition to respect num_iterations, if given
         it += 1
@@ -312,9 +330,74 @@ def sft_data_generator_bos_bestfit(split, buffer_size=100):
             if content_len < row_capacity:
                 targets[i, content_len-1:] = -1
 
+        if capture is not None:
+            capture.append((inputs.cpu().clone(), targets.cpu().clone(), feature_rows))
+
         yield inputs, targets
 
-train_loader = sft_data_generator_bos_bestfit("train")
+curriculum_record = None
+if args.curriculum_order is None:
+    train_loader = sft_data_generator_bos_bestfit("train")
+else:
+    if ddp_world_size != 1 or args.num_iterations <= 0:
+        raise ValueError("SFT curriculum requires one GPU and a fixed positive --num-iterations")
+    captured = []
+    source_loader = sft_data_generator_bos_bestfit("train", capture=captured)
+    n_microbatches = args.num_iterations * grad_accum_steps
+    for index in range(n_microbatches):
+        next(source_loader)
+        if last_step and index + 1 < n_microbatches:
+            raise ValueError("SFT data exhausted before the fixed curriculum horizon")
+    inventory_x = torch.cat([item[0] for item in captured])
+    inventory_y = torch.cat([item[1] for item in captured])
+    row_features = [row for _x, _y, features in captured for row in features]
+    del captured, source_loader
+    ordered_rows, batch_scores, row_families = build_order(row_features, args.batch_size, args.curriculum_seed)
+    batch_order = minibatch_orders(len(batch_scores), args.curriculum_seed)[args.curriculum_order]
+    fixed_hash = inventory_hash(inventory_x, inventory_y, ordered_rows, args.batch_size)
+    order_hash = hashlib.sha256(",".join(map(str, batch_order)).encode()).hexdigest()
+    sample_ids = [identity for features in row_features for _family, _score, _weight, identity in features]
+    sample_multiplicities_hash = hashlib.sha256(json.dumps(sorted(Counter(sample_ids).items())).encode()).hexdigest()
+    print0(f"SFT curriculum: {args.curriculum_order}, {len(batch_scores)} fixed minibatches, "
+           f"{len(sample_ids)} packed examples ({len(set(sample_ids))} unique source examples), "
+           f"inventory_sha256={fixed_hash}, sample_multiplicities_sha256={sample_multiplicities_hash}, order_sha256={order_hash}")
+    segment_stats = []
+    for segment in range(4):
+        chosen = batch_order[segment * len(batch_order) // 4:(segment + 1) * len(batch_order) // 4]
+        rows = [ordered_rows[batch * args.batch_size + offset] for batch in chosen for offset in range(args.batch_size)]
+        family_tokens = Counter()
+        for row_index in rows:
+            for family, _score, weight, _identity in row_features[row_index]:
+                family_tokens[family] += weight
+        total_family_tokens = sum(family_tokens.values())
+        stats = {"mean_difficulty": sum(batch_scores[batch] for batch in chosen) / len(chosen),
+                 "dominant_row_families": dict(Counter(row_families[index] for index in rows)),
+                 "family_token_shares": {family: count / total_family_tokens for family, count in family_tokens.items()}}
+        segment_stats.append(stats)
+        print0(f"SFT curriculum quarter {segment + 1}: {stats}")
+    if args.curriculum_order == "easy" and not segment_stats[0]["mean_difficulty"] < segment_stats[-1]["mean_difficulty"]:
+        raise ValueError("Easy curriculum did not increase difficulty")
+    if args.curriculum_order == "hard" and not segment_stats[0]["mean_difficulty"] > segment_stats[-1]["mean_difficulty"]:
+        raise ValueError("Hard curriculum did not decrease difficulty")
+    curriculum_record = {"order": args.curriculum_order, "seed": args.curriculum_seed,
+                         "inventory_sha256": fixed_hash, "sample_multiplicities_sha256": sample_multiplicities_hash,
+                         "order_sha256": order_hash,
+                         "minibatches": len(batch_scores), "examples": len(sample_ids),
+                         "unique_source_examples": len(set(sample_ids)), "quarters": segment_stats}
+    last_step, approx_progress, current_epoch = False, 0.0, 1
+
+    def ordered_training_batches():
+        global last_step, approx_progress
+        for micro_index in range(n_microbatches):
+            batch = batch_order[micro_index // grad_accum_steps]
+            offset = batch * args.batch_size + (micro_index % grad_accum_steps) * args.device_batch_size
+            indices = torch.tensor(ordered_rows[offset:offset + args.device_batch_size])
+            approx_progress = (micro_index + 1) / n_microbatches
+            yield inventory_x.index_select(0, indices).to(device), inventory_y.index_select(0, indices).to(device)
+        last_step = True
+        yield inventory_x[:args.device_batch_size].to(device), inventory_y[:args.device_batch_size].to(device)
+
+    train_loader = ordered_training_batches()
 build_val_loader = lambda: sft_data_generator_bos_bestfit("val")
 progress = 0 # will go from 0 to 1 over the course of the epoch
 
@@ -395,6 +478,7 @@ while True:
         ledger = ledger_add_stage(ledger_from_meta({"compute_ledger": parent_ledger}), "sft", flops_so_far,
                                   run=args.run, model_tag=output_dirname, step=step, tokens=total_batch_size * step,
                                   mixture=args.mixture, parent=f"{args.source}:{args.model_tag}:{args.model_step}",
+                                  **({"curriculum": curriculum_record} if curriculum_record is not None else {}),
                                   data={"sft": fingerprints(mixture_sources(args.mixture), "sft")})
         save_checkpoint(
             checkpoint_dir,
@@ -410,6 +494,7 @@ while True:
                 "device_batch_size": args.device_batch_size,
                 "batch_size": args.batch_size, # sequences per step
                 "total_batch_size": total_batch_size, # tokens per step
+                **({"curriculum": curriculum_record} if curriculum_record is not None else {}),
                 "compute_ledger": ledger, # cumulative training compute of this checkpoint (incl. parents)
             },
             rank=ddp_rank,

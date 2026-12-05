@@ -37,6 +37,7 @@ import torch.distributed as dist
 from nanochat.gpt import GPT, GPTConfig, Linear
 from nanochat.dataloader import tokenizing_distributed_data_loader_bos_bestfit, tokenizing_distributed_data_loader_with_state_bos_bestfit
 from nanochat.dataset import load_mixture, format_mixture
+from nanochat.curriculum import load_mixture_schedule
 from nanochat.compute import new_ledger, ledger_from_meta, ledger_add_stage, TOTAL_BUDGET_FLOPS
 from nanochat.datapipe import fingerprints
 from nanochat.common import compute_init, compute_cleanup, print0, DummyWandb, print_banner, get_base_dir, autodetect_device_type, get_peak_flops, COMPUTE_DTYPE, COMPUTE_DTYPE_REASON, is_ddp_initialized
@@ -59,6 +60,8 @@ parser.add_argument("--fp8", action="store_true", help="enable FP8 training (req
 parser.add_argument("--fp8-recipe", type=str, default="tensorwise", choices=["rowwise", "tensorwise"], help="FP8 scaling recipe: tensorwise (faster, recommended) or rowwise (more accurate but slower)")
 # Data
 parser.add_argument("--mixture", type=str, default="configs/mixtures/baseline.json", help="data mixture: json file, inline json, or 'source:weight,...'")
+parser.add_argument("--mixture-schedule", type=str, default=None, help="optional JSON stages with steps and sources; keeps one optimizer and LR schedule")
+parser.add_argument("--mixture-max-deviation", type=float, default=0.02, help="maximum absolute aggregate packed-token share error for a mixture schedule")
 # Model architecture
 parser.add_argument("--depth", type=int, default=12, help="depth of the Transformer model")
 parser.add_argument("--aspect-ratio", type=int, default=64, help="model_dim = depth * aspect_ratio")
@@ -364,8 +367,13 @@ if scaler is not None:
 # Initialize the DataLoaders for train/val
 mixture = load_mixture(args.mixture)
 print0(f"Data mixture (token proportions): {format_mixture(mixture)}")
+curriculum_stages = None if args.mixture_schedule is None else load_mixture_schedule(args.mixture_schedule, args.num_iterations, load_mixture)
+if curriculum_stages is not None:
+    assert {name for name, _ in mixture} == {name for name, _ in curriculum_stages[0].mixture}
+    for index, stage in enumerate(curriculum_stages):
+        print0(f"Curriculum stage {index + 1}: {stage.steps} steps, {format_mixture(stage.mixture)}")
 dataloader_resume_state_dict = None if not resuming else meta_data["dataloader_state_dict"]
-train_loader = tokenizing_distributed_data_loader_with_state_bos_bestfit(tokenizer, args.device_batch_size, args.max_seq_len, split="train", mixture=mixture, device=device, resume_state_dict=dataloader_resume_state_dict)
+train_loader = tokenizing_distributed_data_loader_with_state_bos_bestfit(tokenizer, args.device_batch_size, args.max_seq_len, split="train", mixture=mixture, device=device, resume_state_dict=dataloader_resume_state_dict, curriculum_stages=curriculum_stages, microbatches_per_step=total_batch_size // (args.device_batch_size * args.max_seq_len * ddp_world_size))
 build_val_loader = lambda: tokenizing_distributed_data_loader_bos_bestfit(tokenizer, args.device_batch_size, args.max_seq_len, split="val", mixture=mixture, device=device)
 x, y, dataloader_state_dict = next(train_loader) # kick off load of the very first batch of data
 
@@ -485,9 +493,14 @@ while True:
 
     # save checkpoint: at the end of the run, or every save_every steps, except at the first step or the resume step
     if last_step or (step > 0 and step != args.resume_from_step and args.save_every > 0 and step % args.save_every == 0):
+        curriculum_record = None if curriculum_stages is None else {
+            "stages": [{"steps": stage.steps, "mixture": dict(stage.mixture)} for stage in curriculum_stages],
+            "packed_tokens_by_stage": dataloader_state_dict["packed_tokens_by_stage"],
+        }
         ledger = ledger_add_stage(ledger_from_meta({"compute_ledger": parent_ledger}), "base_train", flops_so_far,
                                   run=args.run, model_tag=output_dirname, step=step, tokens=total_batch_size * step,
                                   mixture=dict(mixture), init_from=args.init_from,
+                                  **({"curriculum": curriculum_record} if curriculum_record is not None else {}),
                                   data={"pretrain": fingerprints([name for name, _ in mixture], "pretrain")})
         save_checkpoint(
             checkpoint_dir,
@@ -505,6 +518,7 @@ while True:
                 "total_batch_size": total_batch_size, # tokens per step
                 "dataloader_state_dict": dataloader_state_dict,
                 "mixture": dict(mixture),
+                **({"curriculum": curriculum_record} if curriculum_record is not None else {}),
                 "compute_ledger": ledger, # cumulative training compute of this checkpoint (incl. parents)
                 "parent_ledger": parent_ledger, # compute of the parent checkpoint (needed to resume)
                 "loop_state": { # all loop state (other than step) so that we can resume training
@@ -518,6 +532,15 @@ while True:
 
     # termination conditions
     if last_step:
+        if curriculum_stages is not None:
+            packed = {name: sum(counts[name] for counts in dataloader_state_dict["packed_tokens_by_stage"])
+                      for name, _ in mixture}
+            total_packed = sum(packed.values())
+            target = dict(mixture)
+            shares = {name: count / total_packed for name, count in packed.items()}
+            print0(f"Curriculum aggregate packed training tokens: {packed} | shares: {shares} | target: {target}")
+            if any(abs(shares[name] - target[name]) > args.mixture_max_deviation for name in target):
+                raise RuntimeError("Curriculum aggregate packed-token shares exceed --mixture-max-deviation")
         break
 
     # -------------------------------------------------------------------------
@@ -533,7 +556,8 @@ while True:
             scaler.scale(loss).backward()
         else:
             loss.backward()
-        x, y, dataloader_state_dict = next(train_loader) # prefetch the next batch while the GPU is busy with forward/backward
+        if curriculum_stages is None or step != num_iterations - 1 or micro_step != grad_accum_steps - 1:
+            x, y, dataloader_state_dict = next(train_loader) # prefetch next batch; no unused final curriculum batch
     # step the optimizer
     lrm = get_lr_multiplier(step)
     muon_momentum = get_muon_momentum(step)
@@ -600,6 +624,12 @@ while True:
     # state update
     first_step_of_run = (step == 0) or (resuming and step == args.resume_from_step)
     step += 1
+    if curriculum_stages is not None and step in {sum(stage.steps for stage in curriculum_stages[:i + 1]) for i in range(len(curriculum_stages))}:
+        stage_index = next(i for i in range(len(curriculum_stages)) if step == sum(s.steps for s in curriculum_stages[:i + 1]))
+        counts = dataloader_state_dict["packed_tokens_by_stage"][stage_index]
+        total_packed = sum(counts.values())
+        print0(f"Curriculum stage {stage_index + 1} packed training tokens: {counts} | shares: "
+               f"{ {name: round(count / total_packed, 5) for name, count in counts.items()} }")
 
     # The garbage collector is sadly a little bit overactive and for some poorly understood reason,
     # it spends ~500ms scanning for cycles quite frequently, just to end up cleaning up very few tiny objects each time.

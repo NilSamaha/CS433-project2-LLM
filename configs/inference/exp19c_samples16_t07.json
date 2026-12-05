@@ -1,0 +1,9 @@
+{
+  "num_samples": 16,
+  "temperature": 0.7,
+  "top_k": 50,
+  "max_new_tokens": 512,
+  "math_aggregation": "majority",
+  "code_selection": "visible_tests",
+  "max_batch_rows": 256
+}

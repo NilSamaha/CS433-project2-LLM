@@ -40,7 +40,8 @@ import hashlib
 import json
 from collections import Counter
 from dataclasses import asdict
-from nanochat.sft_curriculum import family_for_index, difficulty, build_order, minibatch_orders, inventory_hash
+from nanochat.sft_curriculum import (InventoryExhausted, complete_optimizer_steps, family_for_index,
+                                     difficulty, build_order, minibatch_orders, inventory_hash)
 
 # -----------------------------------------------------------------------------
 # CLI arguments
@@ -197,7 +198,7 @@ GreedySolver = load_solver_class("solvers/default.py")
 last_step = False # we will toggle this to True when we reach the end of the training dataset
 approx_progress = 0.0 # will go from 0 to 1 over the course of the epoch
 current_epoch = 1 # track epoch for logging
-def sft_data_generator_bos_bestfit(split, buffer_size=100, capture=None):
+def sft_data_generator_bos_bestfit(split, buffer_size=100, capture=None, no_wrap=False):
     """
     BOS-aligned dataloader for SFT with bestfit-pad packing.
 
@@ -220,10 +221,11 @@ def sft_data_generator_bos_bestfit(split, buffer_size=100, capture=None):
     consumed = ddp_rank  # Track actual consumption separately from buffering
     epoch = 1
     it = 0  # iteration counter
+    source_exhausted = False
 
     def refill_buffer():
-        nonlocal cursor, epoch
-        while len(conv_buffer) < buffer_size:
+        nonlocal cursor, epoch, source_exhausted
+        while len(conv_buffer) < buffer_size and not source_exhausted:
             conversation = dataset[cursor]
             # truncate to the row capacity: a longer conversation would never fit in a row, and once the buffer
             # is full of such conversations every row would be pure padding (NaN loss, no progress)
@@ -235,9 +237,12 @@ def sft_data_generator_bos_bestfit(split, buffer_size=100, capture=None):
                 conv_buffer.append((ids, mask, family, difficulty(conversation, family), identity))
             cursor += ddp_world_size
             if cursor >= dataset_size:
-                cursor = cursor % dataset_size
-                epoch += 1
-                # Note: last_step is now triggered based on consumption, not fetching
+                if no_wrap:
+                    source_exhausted = True
+                else:
+                    cursor = cursor % dataset_size
+                    epoch += 1
+                    # Note: last_step is now triggered based on consumption, not fetching
 
     while True:
         rows = []
@@ -253,6 +258,17 @@ def sft_data_generator_bos_bestfit(split, buffer_size=100, capture=None):
                 # Ensure buffer has conversations
                 while len(conv_buffer) < buffer_size:
                     refill_buffer()
+                    if source_exhausted:
+                        break
+                if no_wrap and not conv_buffer:
+                    if not row:
+                        raise InventoryExhausted(len(rows), sum(len(features) for features in feature_rows))
+                    remaining = row_capacity - len(row)
+                    content_len = len(row)
+                    row.extend([bos_token] * remaining)
+                    mask_row.extend([0] * remaining)
+                    padded = True
+                    break
 
                 remaining = row_capacity - len(row)
 
@@ -342,12 +358,31 @@ else:
     if ddp_world_size != 1 or args.num_iterations <= 0:
         raise ValueError("SFT curriculum requires one GPU and a fixed positive --num-iterations")
     captured = []
-    source_loader = sft_data_generator_bos_bestfit("train", capture=captured)
-    n_microbatches = args.num_iterations * grad_accum_steps
-    for index in range(n_microbatches):
-        next(source_loader)
-        if last_step and index + 1 < n_microbatches:
-            raise ValueError("SFT data exhausted before the fixed curriculum horizon")
+    requested_steps = args.num_iterations
+    source_loader = sft_data_generator_bos_bestfit("train", capture=captured, no_wrap=True)
+    partial_rows = partial_examples = 0
+    for _ in range(requested_steps * grad_accum_steps):
+        try:
+            next(source_loader)
+        except InventoryExhausted as exhausted:
+            partial_rows, partial_examples = exhausted.partial_rows, exhausted.partial_examples
+            break
+    actual_steps, discarded_microbatches = complete_optimizer_steps(
+        len(captured), grad_accum_steps, requested_steps)
+    if actual_steps == 0:
+        raise ValueError("SFT mixture has no complete optimizer minibatch")
+    discarded_examples = partial_examples + sum(
+        len(features) for _x, _y, rows in captured[actual_steps * grad_accum_steps:]
+        for features in rows)
+    print0(f"SFT one-pass inventory: requested={requested_steps} steps, available={len(captured)} complete "
+           f"device microbatches, usable={actual_steps} optimizer steps; discarded={discarded_microbatches} "
+           f"incomplete optimizer microbatches, {partial_rows} partial device rows, "
+           f"{discarded_examples} examples outside the complete-step inventory")
+    captured = captured[:actual_steps * grad_accum_steps]
+    args.num_iterations = actual_steps
+    user_config["requested_num_iterations"] = requested_steps
+    user_config["num_iterations"] = actual_steps
+    n_microbatches = actual_steps * grad_accum_steps
     inventory_x = torch.cat([item[0] for item in captured])
     inventory_y = torch.cat([item[1] for item in captured])
     row_features = [row for _x, _y, features in captured for row in features]
@@ -357,13 +392,17 @@ else:
     fixed_hash = inventory_hash(inventory_x, inventory_y, ordered_rows, args.batch_size)
     order_hash = hashlib.sha256(",".join(map(str, batch_order)).encode()).hexdigest()
     sample_ids = [identity for features in row_features for _family, _score, _weight, identity in features]
+    if len(sample_ids) + discarded_examples > len(train_dataset):
+        raise RuntimeError("One-pass SFT inventory repeated a mixture entry")
     sample_multiplicities_hash = hashlib.sha256(json.dumps(sorted(Counter(sample_ids).items())).encode()).hexdigest()
     print0(f"SFT curriculum: {args.curriculum_order}, {len(batch_scores)} fixed minibatches, "
-           f"{len(sample_ids)} packed examples ({len(set(sample_ids))} unique source examples), "
+           f"{len(sample_ids)}/{len(train_dataset)} retained mixture entries "
+           f"({len(set(sample_ids))} unique source examples), "
            f"inventory_sha256={fixed_hash}, sample_multiplicities_sha256={sample_multiplicities_hash}, order_sha256={order_hash}")
     segment_stats = []
-    for segment in range(4):
-        chosen = batch_order[segment * len(batch_order) // 4:(segment + 1) * len(batch_order) // 4]
+    n_segments = min(4, len(batch_order))
+    for segment in range(n_segments):
+        chosen = batch_order[segment * len(batch_order) // n_segments:(segment + 1) * len(batch_order) // n_segments]
         rows = [ordered_rows[batch * args.batch_size + offset] for batch in chosen for offset in range(args.batch_size)]
         family_tokens = Counter()
         for row_index in rows:
@@ -374,15 +413,19 @@ else:
                  "dominant_row_families": dict(Counter(row_families[index] for index in rows)),
                  "family_token_shares": {family: count / total_family_tokens for family, count in family_tokens.items()}}
         segment_stats.append(stats)
-        print0(f"SFT curriculum quarter {segment + 1}: {stats}")
-    if args.curriculum_order == "easy" and not segment_stats[0]["mean_difficulty"] < segment_stats[-1]["mean_difficulty"]:
+        print0(f"SFT curriculum segment {segment + 1}/{n_segments}: {stats}")
+    if args.curriculum_order == "easy" and len(segment_stats) > 1 and not segment_stats[0]["mean_difficulty"] < segment_stats[-1]["mean_difficulty"]:
         raise ValueError("Easy curriculum did not increase difficulty")
-    if args.curriculum_order == "hard" and not segment_stats[0]["mean_difficulty"] > segment_stats[-1]["mean_difficulty"]:
+    if args.curriculum_order == "hard" and len(segment_stats) > 1 and not segment_stats[0]["mean_difficulty"] > segment_stats[-1]["mean_difficulty"]:
         raise ValueError("Hard curriculum did not decrease difficulty")
     curriculum_record = {"order": args.curriculum_order, "seed": args.curriculum_seed,
                          "inventory_sha256": fixed_hash, "sample_multiplicities_sha256": sample_multiplicities_hash,
                          "order_sha256": order_hash,
+                         "requested_steps": requested_steps, "actual_steps": actual_steps,
+                         "discarded_microbatches": discarded_microbatches,
+                         "discarded_partial_rows": partial_rows, "discarded_examples": discarded_examples,
                          "minibatches": len(batch_scores), "examples": len(sample_ids),
+                         "mixture_rows": len(train_dataset),
                          "unique_source_examples": len(set(sample_ids)), "quarters": segment_stats}
     last_step, approx_progress, current_epoch = False, 0.0, 1
 

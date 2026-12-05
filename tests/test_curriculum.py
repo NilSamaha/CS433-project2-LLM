@@ -8,7 +8,8 @@ import torch
 
 from nanochat.curriculum import MixtureStage, load_mixture_schedule
 from nanochat.dataloader import tokenizing_distributed_data_loader_with_state_bos_bestfit
-from nanochat.sft_curriculum import build_order, minibatch_orders, inventory_hash, difficulty
+from nanochat.sft_curriculum import (complete_optimizer_steps, build_order, minibatch_orders,
+                                     inventory_hash, difficulty)
 
 
 class TinyTokenizer:
@@ -99,6 +100,17 @@ class CurriculumTests(unittest.TestCase):
         self.assertEqual(inventory_hash(x, y, rows_a, 8), inventory_hash(x, y, rows_b, 8))
         self.assertGreater(difficulty({"messages": [{"role": "assistant", "content": "```python\nfor i in range(5):\n  x += i\n```"}]}, "mbpp"), 0)
         self.assertEqual(difficulty({"messages": []}, "smoltalk"), 0)
+
+    def test_sft_requested_horizon_exceeds_one_pass(self):
+        self.assertEqual(complete_optimizer_steps(1344, 16, 85), (84, 0))
+        self.assertEqual(complete_optimizer_steps(1345, 16, 85), (84, 1))
+        self.assertEqual(complete_optimizer_steps(1359, 16, 85), (84, 15))
+
+    def test_sft_exact_boundary_and_requested_cap(self):
+        self.assertEqual(complete_optimizer_steps(1360, 16, 85), (85, 0))
+        self.assertEqual(complete_optimizer_steps(1361, 16, 85), (85, 1))
+        self.assertEqual(complete_optimizer_steps(16, 16, 85), (1, 0))
+        self.assertEqual(complete_optimizer_steps(15, 16, 85), (0, 15))
 
 
 if __name__ == "__main__":

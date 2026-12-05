@@ -10,6 +10,23 @@ from pathlib import Path
 import torch
 
 
+class InventoryExhausted(Exception):
+    """A one-pass SFT source cannot fill another complete device microbatch."""
+
+    def __init__(self, partial_rows=0, partial_examples=0):
+        self.partial_rows = partial_rows
+        self.partial_examples = partial_examples
+        super().__init__(f"SFT inventory ended with {partial_rows} incomplete microbatch rows")
+
+
+def complete_optimizer_steps(available_microbatches, grad_accum_steps, requested_steps):
+    """Use each complete optimizer batch at most once; cap at the requested horizon."""
+    if grad_accum_steps <= 0 or requested_steps <= 0 or available_microbatches < 0:
+        raise ValueError("Invalid SFT inventory horizon")
+    steps = min(requested_steps, available_microbatches // grad_accum_steps)
+    return steps, available_microbatches - steps * grad_accum_steps
+
+
 def family_for_index(dataset, index):
     position = int(dataset.order[index])
     task_index = bisect.bisect_right(dataset.starts, position) - 1

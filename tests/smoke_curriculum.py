@@ -40,7 +40,7 @@ def main():
             source = root / "data" / "sft" / name
             source.mkdir(parents=True)
             for split in ("train", "val"):
-                count = 60 if split == "train" else 3
+                count = 4 if split == "train" else 3
                 with (source / f"{split}.jsonl").open("w") as stream:
                     for i in range(count):
                         varied_answer = answer
@@ -78,12 +78,22 @@ def main():
         for order in ("easy", "hard", "random"):
             sft = [sys.executable, "-m", "scripts.chat_sft", "--device-type=cpu", "--source=base",
                    "--model-tag=smoke_curriculum", "--model-step=4", f"--output-tag=smoke_sft_{order}",
-                   "--mixture=gsm8k:4,mbpp:8,tinygsm:1,smoltalk:1", "--batch-size=2",
-                   "--device-batch-size=1", "--num-iterations=4", "--eval-every=-1",
-                   "--eval-tokens=64", "--val-every=-1", f"--curriculum-order={order}"]
+                   "--mixture=gsm8k:4,mbpp:8,tinygsm:1,smoltalk:1", "--batch-size=4",
+                   "--device-batch-size=2", "--num-iterations=85", "--eval-every=-1",
+                   "--eval-tokens=128", "--val-every=-1", f"--curriculum-order={order}"]
             subprocess.run(sft, env=env, check=True)
-        metas = [json.loads((root / "chatsft_checkpoints" / f"smoke_sft_{order}" / "meta_000004.json").read_text())
-                 for order in ("easy", "hard", "random")]
+        metas = []
+        for order in ("easy", "hard", "random"):
+            meta_paths = list((root / "chatsft_checkpoints" / f"smoke_sft_{order}").glob("meta_*.json"))
+            assert len(meta_paths) == 1
+            metas.append(json.loads(meta_paths[0].read_text()))
+        actual_steps = {meta["step"] for meta in metas}
+        assert len(actual_steps) == 1 and 0 < next(iter(actual_steps)) < 85
+        assert all(meta["curriculum"]["requested_steps"] == 85 for meta in metas)
+        assert all(meta["curriculum"]["actual_steps"] == meta["step"] for meta in metas)
+        assert all(meta["user_config"]["num_iterations"] == meta["step"] for meta in metas)
+        assert all(meta["curriculum"]["examples"] <= meta["curriculum"]["mixture_rows"] for meta in metas)
+        assert all(meta["curriculum"]["discarded_microbatches"] == 1 for meta in metas)
         hashes = {meta["curriculum"]["inventory_sha256"] for meta in metas}
         assert len(hashes) == 1, hashes
         assert len({meta["curriculum"]["sample_multiplicities_sha256"] for meta in metas}) == 1
@@ -91,7 +101,15 @@ def main():
         assert len({meta["compute_ledger"]["train_flops"] for meta in metas}) == 1
         assert all(len(meta["compute_ledger"]["stages"]) == 2 for meta in metas)
         assert all("family_token_shares" in quarter for meta in metas for quarter in meta["curriculum"]["quarters"])
-        print("SMOKE OK: staged/default pretraining, SFT inventories, three orders and cumulative FLOPs")
+        default_sft = [arg for arg in sft if not arg.startswith(("--curriculum-order=", "--curriculum-seed="))]
+        default_sft[default_sft.index("--output-tag=smoke_sft_random")] = "--output-tag=smoke_sft_default"
+        subprocess.run(default_sft, env=env, check=True)
+        default_meta_paths = list((root / "chatsft_checkpoints" / "smoke_sft_default").glob("meta_*.json"))
+        assert len(default_meta_paths) == 1
+        default_sft_meta = json.loads(default_meta_paths[0].read_text())
+        assert "curriculum" not in default_sft_meta
+        print(f"SMOKE OK: staged/default pretraining, {next(iter(actual_steps))} one-pass SFT steps, "
+              f"matching inventories across three orders and cumulative FLOPs; default SFT {default_sft_meta['step']} steps")
 
 
 if __name__ == "__main__":

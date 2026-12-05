@@ -40,6 +40,8 @@ class GPTConfig:
     moe_experts: int = 0 # 0 keeps the original dense checkpoint layout
     moe_aux_loss_coef: float = 0.01
     mlp_variant: str = "relu2" # legacy SwiGLU checkpoints specify "swiglu"
+    moe_top_k: int = 1
+    moe_expert_hidden_multiplier: int = 4
 
 
 def norm(x):
@@ -133,11 +135,11 @@ class CausalSelfAttention(nn.Module):
 
 
 class MLP(nn.Module):
-    def __init__(self, config, variant=None):
+    def __init__(self, config, variant=None, hidden_multiplier=4):
         super().__init__()
         self.variant = variant or config.mlp_variant
         if self.variant == "relu2":
-            hidden = 4 * config.n_embd
+            hidden = hidden_multiplier * config.n_embd
             self.c_fc = Linear(config.n_embd, hidden, bias=False)
         elif self.variant == "swiglu":
             hidden = (8 * config.n_embd) // 3
@@ -158,12 +160,14 @@ class MLP(nn.Module):
 
 
 class SparseMoE(nn.Module):
-    """Top-1 routing: only the selected expert processes each token."""
+    """Sparse top-k routing: only selected experts process each token."""
     def __init__(self, config):
         super().__init__()
         self.router = Linear(config.n_embd, config.moe_experts, bias=False)
-        self.experts = nn.ModuleList([MLP(config, variant="relu2") for _ in range(config.moe_experts)])
+        self.experts = nn.ModuleList([MLP(config, variant="relu2", hidden_multiplier=config.moe_expert_hidden_multiplier)
+                                      for _ in range(config.moe_experts)])
         self.num_experts = config.moe_experts
+        self.top_k = config.moe_top_k
         self.aux_loss = None
         self.utilization = None
 
@@ -171,20 +175,31 @@ class SparseMoE(nn.Module):
         shape = x.shape
         flat = x.reshape(-1, shape[-1])
         probs = F.softmax(self.router(flat).float(), dim=-1)
-        choices = probs.argmax(dim=-1)
-        weights = probs.gather(1, choices[:, None]).to(flat.dtype)
-        counts = torch.bincount(choices, minlength=self.num_experts)
+        if self.top_k == 1:
+            # Preserve Exp12's router weighting exactly for old checkpoints.
+            choices = probs.argmax(dim=-1)
+            weights = probs.gather(1, choices[:, None]).to(flat.dtype)
+        else:
+            selected_probs, choices = probs.topk(self.top_k, dim=-1)
+            # The two selected experts form one mixture; keep their total weight at 1.
+            weights = (selected_probs / selected_probs.sum(dim=-1, keepdim=True)).to(flat.dtype)
+        counts = torch.bincount(choices.reshape(-1), minlength=self.num_experts)
         self.utilization = counts.detach()
         # Switch-style loss: constant hard token fractions times differentiable
         # mean router probabilities. Balanced routing has loss 1.
-        fractions = counts.to(probs.dtype) / flat.shape[0]
+        fractions = counts.to(probs.dtype) / (flat.shape[0] * self.top_k)
         self.aux_loss = self.num_experts * (fractions * probs.mean(dim=0)).sum()
         result = torch.zeros_like(flat)
         for expert_idx, expert in enumerate(self.experts):
-            positions = torch.nonzero(choices == expert_idx, as_tuple=True)[0]
+            if self.top_k == 1:
+                positions = torch.nonzero(choices == expert_idx, as_tuple=True)[0]
+                selected_weights = weights.index_select(0, positions)
+            else:
+                positions, slots = torch.nonzero(choices == expert_idx, as_tuple=True)
+                selected_weights = weights[positions, slots].unsqueeze(-1)
             if positions.numel():
                 selected = flat.index_select(0, positions)
-                values = expert(selected) * weights.index_select(0, positions)
+                values = expert(selected) * selected_weights
                 result = result.index_add(0, positions, values)
             elif self.training:
                 # Muon stacks every matrix gradient, including an unused expert's.
@@ -214,6 +229,9 @@ class GPT(nn.Module):
         => We actually initialize all data (parameters, buffers, etc.) in init_weights() instead.
         """
         super().__init__()
+        if config.moe_experts:
+            assert 1 <= config.moe_top_k <= config.moe_experts
+            assert config.moe_expert_hidden_multiplier > 0
         self.config = config
         # Compute per-layer window sizes for sliding window attention
         # window_size is (left, right) tuple: (-1, 0) for full context, (N, 0) for sliding window
@@ -405,9 +423,10 @@ class GPT(nn.Module):
         return matmul_params
 
     def num_active_matmul_params(self):
-        """Router and exactly one MLP expert per MoE layer, plus all dense matrices."""
-        d = self.config.n_embd
-        inactive = sum((m.num_experts - 1) * 8 * d * d for m in self.modules() if isinstance(m, SparseMoE))
+        """Router and top-k active experts per MoE layer, plus all dense matrices."""
+        inactive = sum((m.num_experts - m.top_k) *
+                       (m.experts[0].c_fc.weight.numel() + m.experts[0].c_proj.weight.numel())
+                       for m in self.modules() if isinstance(m, SparseMoE))
         return self.num_matmul_params() - inactive
 
     def expert_utilization(self):

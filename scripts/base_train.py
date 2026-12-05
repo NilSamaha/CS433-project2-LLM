@@ -65,7 +65,9 @@ parser.add_argument("--aspect-ratio", type=int, default=64, help="model_dim = de
 parser.add_argument("--head-dim", type=int, default=128, help="target head dimension for attention")
 parser.add_argument("--max-seq-len", type=int, default=1024, help="max context length")
 parser.add_argument("--window-pattern", type=str, default="L", help="sliding window pattern tiled across layers: L=full, S=quarter context (e.g. 'SSSL'). Use S only with Flash Attention 3 (H100)")
-parser.add_argument("--moe-experts", type=int, default=0, choices=(0, 4), help="use four top-1 experts in alternating blocks (0 = dense)")
+parser.add_argument("--moe-experts", type=int, default=0, choices=(0, 4, 8), help="experts in alternating blocks (0 = dense)")
+parser.add_argument("--moe-top-k", type=int, default=1, choices=(1, 2), help="number of experts used per token")
+parser.add_argument("--moe-expert-hidden-multiplier", type=int, default=4, choices=(2, 4), help="expert squared-ReLU intermediate width as a multiple of model width")
 parser.add_argument("--moe-aux-loss-coef", type=float, default=0.01)
 parser.add_argument("--mlp-variant", type=str, default="relu2", choices=("relu2", "swiglu"), help="dense MLP variant for checkpoint continuation")
 # Initialization
@@ -152,6 +154,7 @@ def build_model_meta(depth):
         n_layer=depth, n_head=num_heads, n_kv_head=num_heads, n_embd=model_dim,
         window_pattern=args.window_pattern,
         moe_experts=args.moe_experts, moe_aux_loss_coef=args.moe_aux_loss_coef,
+        moe_top_k=args.moe_top_k, moe_expert_hidden_multiplier=args.moe_expert_hidden_multiplier,
         mlp_variant=args.mlp_variant,
     )
     with torch.device("meta"):
@@ -174,6 +177,8 @@ if args.init_from is not None:
     args.aspect_ratio = init_cfg["n_embd"] // init_cfg["n_layer"] # rounds back up to n_embd in build_model_meta
     args.moe_experts = init_cfg.get("moe_experts", 0)
     args.moe_aux_loss_coef = init_cfg.get("moe_aux_loss_coef", 0.01)
+    args.moe_top_k = init_cfg.get("moe_top_k", 1)
+    args.moe_expert_hidden_multiplier = init_cfg.get("moe_expert_hidden_multiplier", 4)
     first_fc = init_data.get("transformer.h.0.mlp.c_fc.weight")
     args.mlp_variant = init_cfg.get("mlp_variant", "swiglu" if first_fc is not None and first_fc.shape[0] != 4 * init_cfg["n_embd"] else "relu2")
 

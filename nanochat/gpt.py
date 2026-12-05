@@ -360,13 +360,18 @@ class GPT(nn.Module):
         return decode_flops
 
     def estimate_prefill_flops(self, num_tokens):
-        """Forward FLOPs to prefill a prompt: causal, so token t attends to min(t, window)."""
+        """Forward FLOPs to prefill a prompt, including the attention matmuls."""
         h = self.config.n_head
         q = self.config.n_embd // self.config.n_head
         attn_flops = 0
         for window, _ in self.window_sizes:
-            w = min(window, num_tokens)
-            attended_tokens = w * (w + 1) // 2 + (num_tokens - w) * w # ramp up to w, then flat
+            if window >= self.config.sequence_len:
+                # Full-context SDPA executes dense T x T matmuls even with a causal mask.
+                attended_tokens = num_tokens * num_tokens
+            else:
+                # Sliding-window kernels skip the masked blocks.
+                w = min(window, num_tokens)
+                attended_tokens = w * (w + 1) // 2 + (num_tokens - w) * w
             attn_flops += 4 * h * q * attended_tokens
         prefill_flops = 2 * self.num_matmul_params() * num_tokens + attn_flops
         return prefill_flops

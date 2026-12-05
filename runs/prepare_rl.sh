@@ -11,7 +11,7 @@
 
 set -euo pipefail
 
-repo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+repo_dir="$HOME/projects/CS433-project2-LLM"
 cd "$repo_dir"
 
 export NANOCHAT_BASE_DIR="/scratch/$USER/nanochat"

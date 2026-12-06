@@ -81,6 +81,9 @@ parser.add_argument("--save-every", type=int, default=-1, help="save a checkpoin
 parser.add_argument("--mixture", type=str, default="gsm8k:4,mbpp:8,tinygsm:1,smoltalk:1", help="SFT mixture over built SFT sources, see tasks/registry.py")
 parser.add_argument("--curriculum-order", choices=("easy", "hard", "random"), default=None, help="optional fixed-packed-minibatch presentation order")
 parser.add_argument("--curriculum-seed", type=int, default=42, help="seed for random minibatch order")
+parser.add_argument("--token-balanced-plan", type=str, default=None, help="CPU-verified Exp34 packed-inventory JSON")
+parser.add_argument("--token-balanced-candidate", choices=("Exp34A", "Exp34B", "Exp34Control"), default=None,
+                    help="candidate within --token-balanced-plan")
 args = parser.parse_args()
 user_config = vars(args).copy()
 # -----------------------------------------------------------------------------
@@ -352,7 +355,69 @@ def sft_data_generator_bos_bestfit(split, buffer_size=100, capture=None, no_wrap
         yield inputs, targets
 
 curriculum_record = None
-if args.curriculum_order is None:
+token_balanced_record = None
+if args.token_balanced_plan is not None:
+    from nanochat.sft_token_sampler import render_plan_batch, rows_sha256
+    from scripts.sft_token_census import SOURCES, load_training_sources
+    from scripts.exp34_sft_dry_run import sha256_file
+    if args.curriculum_order is not None or args.token_balanced_candidate is None:
+        raise ValueError("Token-balanced SFT requires one candidate and cannot combine with curriculum ordering")
+    if args.source != "base" or args.model_tag != "d12_exp20_code_heavy" or args.model_step != 2520:
+        raise ValueError("Exp34 token-balanced SFT must start from Exp20 base step 2520")
+    if not args.output_tag or args.output_tag == args.model_tag or os.path.exists(
+            os.path.join(base_dir, "chatsft_checkpoints", args.output_tag)):
+        raise ValueError("Exp34 token-balanced SFT needs a new, unused output tag")
+    if ddp_world_size != 1 or args.num_iterations != 85:
+        raise ValueError("Exp34 token-balanced SFT requires one GPU and 85 fixed optimizer steps")
+    with open(args.token_balanced_plan, encoding="utf-8") as stream:
+        plan_document = json.load(stream)
+    if plan_document["status"] != "feasible":
+        raise ValueError("All three Exp34 candidates must pass the CPU feasibility dry run")
+    plan = plan_document["candidates"][args.token_balanced_candidate]
+    if plan["status"] != "feasible" or plan["rows_sha256"] != rows_sha256(plan["rows"]):
+        raise ValueError("Selected packed inventory is infeasible or has changed")
+    if (plan["steps"], plan["batch_size"], plan["device_batch_size"], plan["max_seq_len"]) != (
+            args.num_iterations, args.batch_size, args.device_batch_size, args.max_seq_len):
+        raise ValueError("Planned packing differs from SFT training dimensions")
+    if len(plan["rows"]) != args.num_iterations * args.batch_size:
+        raise ValueError("Packed inventory has an incomplete SFT horizon")
+    token_tasks, token_manifests = load_training_sources(base_dir)
+    if token_manifests != plan_document["manifests"] or sha256_file(
+            os.path.join(base_dir, "tokenizer", "tokenizer.pkl")) != plan_document["tokenizer_sha256"]:
+        raise ValueError("Prepared training sources or fixed tokenizer differ from the dry run")
+    for source in SOURCES:
+        train_path = os.path.join(base_dir, "data", "sft", source, "train.jsonl")
+        if sha256_file(train_path) != plan_document["train_jsonl_sha256"][source]:
+            raise ValueError(f"Prepared training rows differ from the dry run: {source}")
+    token_balanced_record = {"candidate": args.token_balanced_candidate,
+                             "rows_sha256": plan["rows_sha256"],
+                             "census_sha256": plan_document["census_sha256"],
+                             "tokenizer_sha256": plan_document["tokenizer_sha256"],
+                             "train_jsonl_sha256": plan_document["train_jsonl_sha256"],
+                             "target_shares": plan["target_shares"],
+                             "actual_supervised_shares": plan["actual_supervised_shares"],
+                             "supervised_target_tokens": plan["supervised_target_tokens"],
+                             "padding_target_tokens": plan["padding_target_tokens"],
+                             "exposure": plan["exposure"]}
+    user_config["token_balanced_record"] = token_balanced_record
+    print0(f"Exp34 packed inventory: {args.token_balanced_candidate}, "
+           f"85 steps, {plan['rows_sha256']}, {plan['actual_supervised_shares']}")
+    n_microbatches = args.num_iterations * grad_accum_steps
+    last_step, approx_progress, current_epoch = False, 0.0, 1
+
+    def token_balanced_training_batches():
+        global last_step, approx_progress
+        for micro_index in range(n_microbatches):
+            x, y = render_plan_batch(plan, token_tasks, tokenizer, micro_index)
+            approx_progress = (micro_index + 1) / n_microbatches
+            yield x.to(device), y.to(device)
+        last_step = True
+        yield x.to(device), y.to(device)  # final prefetch sentinel, never trained
+
+    train_loader = token_balanced_training_batches()
+elif args.token_balanced_candidate is not None:
+    raise ValueError("--token-balanced-candidate requires --token-balanced-plan")
+elif args.curriculum_order is None:
     train_loader = sft_data_generator_bos_bestfit("train")
 else:
     if ddp_world_size != 1 or args.num_iterations <= 0:
@@ -520,8 +585,11 @@ while True:
         checkpoint_dir = os.path.join(base_dir, "chatsft_checkpoints", output_dirname)
         ledger = ledger_add_stage(ledger_from_meta({"compute_ledger": parent_ledger}), "sft", flops_so_far,
                                   run=args.run, model_tag=output_dirname, step=step, tokens=total_batch_size * step,
-                                  mixture=args.mixture, parent=f"{args.source}:{args.model_tag}:{args.model_step}",
+                                  mixture=(f"token_balanced:{args.token_balanced_candidate}"
+                                           if token_balanced_record is not None else args.mixture),
+                                  parent=f"{args.source}:{args.model_tag}:{args.model_step}",
                                   **({"curriculum": curriculum_record} if curriculum_record is not None else {}),
+                                  **({"token_balanced": token_balanced_record} if token_balanced_record is not None else {}),
                                   data={"sft": fingerprints(mixture_sources(args.mixture), "sft")})
         save_checkpoint(
             checkpoint_dir,
@@ -538,6 +606,7 @@ while True:
                 "batch_size": args.batch_size, # sequences per step
                 "total_batch_size": total_batch_size, # tokens per step
                 **({"curriculum": curriculum_record} if curriculum_record is not None else {}),
+                **({"token_balanced": token_balanced_record} if token_balanced_record is not None else {}),
                 "compute_ledger": ledger, # cumulative training compute of this checkpoint (incl. parents)
             },
             rank=ddp_rank,

@@ -4,6 +4,7 @@ __pycache__/
 wandb/
 results/*
 !results/exp34_sft_token_census.json
+!results/exp34_sft_feasibility.json
 submission*/
 .env
 .DS_Store

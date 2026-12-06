@@ -13,11 +13,11 @@ import os
 from pathlib import Path
 
 from nanochat.tokenizer import get_tokenizer
+from nanochat.sft_token_sampler import SOURCES
 from tasks.common import TaskMixture
 from tasks.customjson import CustomJSON
 
 
-SOURCES = ("gsm8k", "mbpp", "tinygsm", "smoltalk")
 REPEATS = {"gsm8k": 4, "mbpp": 8, "tinygsm": 1, "smoltalk": 1}
 TARGETS = {
     "Exp34A": {"gsm8k": .30, "mbpp": .10, "tinygsm": .30, "smoltalk": .30},

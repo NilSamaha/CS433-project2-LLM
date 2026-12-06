@@ -1,6 +1,6 @@
 # CS433 Project 2 research summary
 
-Current evidence: committed full-validation JSON on `main`, `origin/exp04-swiglu`, and `origin/exp12-moe`, plus user-provided Kuma logs and `sacct` excerpts, as catalogued in [the experiment log](EXPERIMENT_LOG.md). Scores are percentages on the official 638-problem `data/val` suite unless labelled diagnostic. These are **observations from individual runs**, not estimates of hidden-test performance or statistically established effects. Exp20, Exp23A/B/C, Exp24–29 and Exp32/33 have completed; Exp21/22 and Exp29–33 have committed results; Exp35 and Exp37–40 are prepared but not run. The project budget is 3e18 cumulative training FLOPs.
+Current evidence: committed full-validation JSON on `main`, `origin/exp04-swiglu`, and `origin/exp12-moe`, plus user-provided Kuma logs and `sacct` excerpts, as catalogued in [the experiment log](EXPERIMENT_LOG.md). Scores are percentages on the official 638-problem `data/val` suite unless labelled diagnostic. These are **observations from individual runs**, not estimates of hidden-test performance or statistically established effects. Exp20–22, Exp23A/B/C, Exp24–33 and Exp35/39/40 have committed results; Exp37/38 are running per the latest team report, while Exp41–43 are prepared but not run. The project budget is 3e18 cumulative training FLOPs.
 
 ## Findings by research question
 
@@ -38,7 +38,7 @@ Exp18F evaluated Exp05's existing SFT steps 25, 50 and 75 with the official gree
 
 ### Reinforcement learning
 
-The professor's fixed RL pipeline trains from SFT with group-mean advantages, fixed rewards/optimizer/rollouts, and records both generation and policy-gradient FLOPs. Exp23A (20M math tokens), B (20M code), and C (10M/10M) independently started from `sft:d12_exp05_specialized:85`. Their confirmed official scores are **23.28**, **17.71**, and **21.87** at **70.02%** cumulative budget each, versus Exp05's **15.30** at 69.31%. Actual RL ledger increments are **2.139e16**, **2.120e16**, and **2.126e16 FLOPs**, respectively. Exp23A completed 475 optimization steps over 20M tokens in **1,650s** (plus a 55s evaluation); its math accuracy rose sharply, and it is the **best completed model overall**. Exp23B's Python-math accuracy was 51.5% versus Exp23A's 51.0%, but its math-family score was much lower. Exp23C landed between A and B overall. These are single runs, so the relative advantage of math RL needs replication. The fixed logs show mean reward and cumulative tokens but not zero-advantage group counts; actual reward curves and peak RL GPU memory have not been supplied.
+The professor's fixed RL pipeline trains from SFT with group-mean advantages, fixed rewards/optimizer/rollouts, and records both generation and policy-gradient FLOPs. Exp23A (20M math tokens), B (20M code), and C (10M/10M) independently started from `sft:d12_exp05_specialized:85`. Their confirmed official scores are **23.28**, **17.71**, and **21.87** at **70.02%** cumulative budget each, versus Exp05's **15.30** at 69.31%. Actual RL ledger increments are **2.139e16**, **2.120e16**, and **2.126e16 FLOPs**, respectively. Exp23A completed 475 optimization steps over 20M tokens in **1,650s** (plus a 55s evaluation); its math accuracy rose sharply, and it was the best completed model before Exp40. Exp23B's Python-math accuracy was 51.5% versus Exp23A's 51.0%, but its math-family score was much lower. Exp23C landed between A and B overall. These are single runs, so the relative advantage of math RL needs replication. The fixed logs show mean reward and cumulative tokens but not zero-advantage group counts; actual reward curves and peak RL GPU memory have not been supplied.
 
 **Math-only RL scaling:** The first Exp29–33 submissions (jobs 5215861–5215865) failed before training at `Missing required file: +`; the corrected runners retained their validation checks. Exp29 (20M from Exp20) subsequently scored **22.8709 at 35.9442%**. The committed 50M results are **Exp32: 17.1760 at 36.9963%** from Exp20 (job 5215902, reported runtime 01:02:43), and **Exp33: 21.5221 at 71.1627%** from Exp05 (job 5215903, reported runtime 01:14:49). Actual additional RL FLOPs were **2.1423e16**, **5.2987e16** and **5.5559e16** for Exp29/32/33, respectively. The committed 100M results are **Exp30: 12.7372 at 38.7705%** from Exp20 (job 5215900, reported 01:59:33) and **Exp31: 15.5876 at 72.9309%** from Exp05 (job 5215901, reported 02:09:28). Their additional RL FLOPs were **1.0620975633659126e17** and **1.0860504025614586e17**, respectively. All completed models were evaluated with the official greedy configuration.
 
@@ -51,9 +51,9 @@ The professor's fixed RL pipeline trains from SFT with group-mean advantages, fi
 
 **100M finding:** Both independently trained lineages show **20M > 50M > 100M** overall validation scores for the tested math-only horizons. At 100M, each achieved **zero correct on both coding subsets** (MBPP easy 0/91, Python math 0/200), while retaining mathematical task performance: Exp30 arithmetic/GSM8K easy **28.5%/22.45%** and Exp31 **36.5%/25.85%**. The result JSONs give mean inference lengths of **398.63** and **220.11** tokens, respectively. The team reports final RL steps **1813/2016**, successful exit codes **0:0**, and evaluation times **56s/39s**. These results are strong evidence **consistent with** catastrophic forgetting or over-specialization of *observed performance*, not proof of erased coding knowledge. Answer formatting and generation changes could also cause validation failures. The horizons are independent runs with different learning-rate schedules; the two parents differ in pretraining duration and mixture. Single runs and validation subsets do not establish statistical significance.
 
-**Next tests:** The independent 10M/30M math, 25M+25M mixed, and Exp21-parent 20M runs are prepared below. Sequential math then code RL to test coding recovery, intermediate RL checkpoint analysis and generated-answer-format analysis remain proposals. Deprioritize Exp36 (100M math-only RL from Exp21) and 250M/500M math-only RL. Consider 100M mixed RL only after Exp37/38; inspect intermediate RL checkpoints and generated answers to separate knowledge loss from formatting failure. Compare compute allocation using matched cumulative budgets; different mixtures and durations preclude a strict Exp05-versus-Exp20 pretraining-duration ablation. Runner tags and cumulative FLOPs are in the [experiment log](EXPERIMENT_LOG.md).
+**Next tests:** Exp35/39/40 have completed; Exp37/38 mixed RL are running, and Exp41–43 refine the math-only duration finding. Sequential math then code RL to test coding recovery, intermediate RL checkpoint analysis and generated-answer-format analysis remain proposals. Deprioritize Exp36 (100M math-only RL from Exp21) and 250M/500M math-only RL. Consider 100M mixed RL only after Exp37/38; inspect intermediate RL checkpoints and generated answers to separate knowledge loss from formatting failure. Compare compute allocation using matched cumulative budgets; different mixtures and durations preclude a strict Exp05-versus-Exp20 pretraining-duration ablation. Runner tags and cumulative FLOPs are in the [experiment log](EXPERIMENT_LOG.md).
 
-**Exp35 and Exp37–40 are prepared, not trained.** Every run starts independently from the original SFT checkpoint at step 85, uses the fixed RL pipeline, and retains the parent's ledger. Planned totals combine that ledger with `scripts.plan_budget.stage_cost`; runtime ranges extrapolate observed math and mixed RL jobs and exclude queueing.
+**Exp35/39/40 completed; Exp37/38 are running.** Every run starts independently from the original SFT checkpoint at step 85, uses the fixed RL pipeline, and retains the parent's ledger. Planned totals combine that ledger with `scripts.plan_budget.stage_cost`; runtime ranges extrapolate observed math and mixed RL jobs and exclude queueing.
 
 | Experiment and hypothesis | Parent; math/code RL tokens | Comparison | Planned budget | Expected runtime |
 | --- | --- | --- | ---: | --- |
@@ -62,6 +62,12 @@ The professor's fixed RL pipeline trains from SFT with group-mean advantages, fi
 | Exp38: mixed rewards may reduce Exp05-lineage degradation | Exp05; 25M/25M | Exp33, 50M math-only | 71.0519% | ~3–5h |
 | Exp39: shorter math RL may retain coding | Exp20; 10M/0 | Exp29, 20M math-only | 35.5784% | ~15–25m |
 | Exp40: an intermediate horizon may locate a useful duration | Exp20; 30M/0 | Exp29 (20M), Exp32 (50M) | 36.2748% | ~40–60m |
+
+The committed follow-up JSONs report **Exp35: 19.5716 at 70.0403%** (Exp21 parent, 20M math; job 5216124, reported 00:30:14), **Exp39: 18.3912 at 35.5898%** (Exp20, 10M; job 5216127, 00:15:13), and **Exp40: 24.8055 at 36.3091%** (Exp20, 30M; job 5216128, 00:43:40). Exp40's task accuracies were arithmetic **43.5%**, GSM8K easy **16.33%**, Python math **35.0%** and MBPP easy **4.4%**. It is the **new best observed official model**. Exp21 had the strongest SFT-only score (**17.6035**), yet its 20M math-RL result Exp35 (**19.5716**) fell below Exp20→Exp29 (**22.8709**) and Exp05→Exp23A (**23.2766**). Starting SFT score did not predict final RL score in these runs; parent mixtures and pretraining durations differ.
+
+The Exp20 math-only duration series is **0M 12.47 → 10M 18.39 → 20M 22.87 → 30M 24.81 → 50M 17.18 → 100M 12.74**. **30M is the best observed tested duration, not a proven global optimum.** Exp39/40's official JSONs confirm task scores and inherited FLOPs; runtimes are team-reported. All runs are independent, their horizons set different learning-rate schedules, and single-run validation differences do not establish statistical significance. The prior forgetting or over-specialization hypothesis at long math-only horizons remains plausible; answer formatting and generation changes remain alternatives. Exp37/38 mixed RL are still running.
+
+**Exp41–43 are prepared, not trained.** Exp41 tests **25M math RL** from original `sft:d12_exp20_code_heavy:85` against Exp29/40; Exp42 tests **35M** from the same SFT parent against Exp40/32; Exp43 tests **30M** from original `sft:d12_exp05_specialized:85` against Exp23A/33. The official planner plus parent ledgers project **36.1007%, 36.4489% and 70.3554%** cumulative budget, respectively. Each reserves three hours; expected runtimes are roughly **35–45, 50–65 and 45–60 minutes**. They refine the tested duration curve and ask whether it transfers across pretraining mixtures/durations, without changing the fixed RL/evaluation pipeline. See [the experiment log](EXPERIMENT_LOG.md) for runner names, FLOPs and guards.
 
 Mixed 50M versus math-only 50M is **token-matched, not necessarily actual-FLOP-matched**; differing source prompts and generated lengths may change ledger cost. Exp35's 20M references also have different parent mixtures and pretraining durations. Different RL horizons change the fixed RL learning-rate schedule. The potential forgetting mechanism remains a hypothesis until scores, generated answers and repeated runs are examined. Exp36 remains unimplemented and is deprioritized after the 100M math-only results. Runner tags, parent checks, Slurm limits and exact projected FLOPs are in the [experiment log](EXPERIMENT_LOG.md).
 
@@ -91,46 +97,49 @@ Full official validation scores, descending. Exp18F checkpoints are excluded bec
 
 | Rank | Model | Score | Budget % | Evidence |
 | ---: | --- | ---: | ---: | --- |
-| 1 | Exp23A math RL from Exp05 | **23.28** | 70.02 | `main` |
-| 2 | Exp29 math RL from Exp20 | 22.8709 | 35.9442 | `main` |
-| 3 | Exp23C mixed math/code RL from Exp05 | 21.87 | 70.02 | `main` |
-| 4 | Exp33 50M math RL from Exp05 | 21.5221 | 71.1627 | `main` |
-| 5 | Exp23B code RL from Exp05 | 17.71 | 70.02 | `main` |
-| 6 | Exp21 0/50/50, 5,040-step SFT | 17.6035 | 69.3107 | `main` |
-| 7 | Exp32 50M math RL from Exp20 | 17.1760 | 36.9963 | `main` |
-| 8 | Exp31 100M math RL from Exp05 | 15.5876 | 72.9309 | `main` |
-| 9 | Exp05 dense d12, 40/30/30, 5,040 steps | 15.30 | 69.31 | `main` |
-| 10 | Exp18A second original SFT pass | 14.49 | 70.46 | `main` |
-| 11 | Exp22 20/40/40, 5,040-step SFT | 14.0351 | 69.3107 | `main` |
-| 12 | Exp30 100M math RL from Exp20 | 12.7372 | 38.7705 | `main` |
-| 13 | Exp20 dense d12, 0/30/70, 2,520 steps | 12.47 | 35.23 | `main` |
-| 14 | Exp07 dense d14, 40/30/30 | 12.37 | 69.28 | `main` |
-| 15 | Exp28 random-order SFT control | 12.2051 | 35.2166 | `main` |
-| 16 | Exp24 progressive domain curriculum | 11.9696 | 35.2301 | `main` |
-| 17 | Exp17 dense d12, 0/50/50, 2,520 steps | 11.95 | 35.23 | `main` |
-| 18 | Exp18B math-weighted SFT | 11.87 | 69.31 | `main` |
-| 19 | Exp08 dense d16, 40/30/30 | 11.85 | 69.35 | `main` |
-| 20 | Exp25 reverse domain curriculum | 11.7837 | 35.2301 | `main` |
-| 21 | Exp18D Python-math SFT | 11.74 | 69.31 | `main` |
-| 22 | Exp15 dense d12, 20/40/40 | 11.70 | 35.23 | `main` |
-| 23 | Exp12 four-expert top-1 MoE | 11.52 | 35.24 | `origin/exp12-moe` |
-| 24 | Exp13 eight-expert top-1 MoE | 11.16 | 35.24 | `origin/exp12-moe` |
-| 25 | Exp06 dense d14, FineWeb only | 11.15 | 69.28 | `main` |
-| 26 | Exp09 dense d12, 40/30/30 short | 10.68 | 35.23 | `main` |
-| 27 | Exp16 dense d12, 20/60/20 | 9.97 | 35.23 | `main` |
-| 28 | Exp18C no SmolTalk SFT | 9.88 | 68.45 | `main` |
-| 29 | Exp18E Python-heavy SFT | 9.16 | 69.31 | `main` |
-| 30 | Exp27 hard-to-easy SFT | 9.1107 | 35.2166 | `main` |
-| 31 | Exp11 dense d10, 40/30/30 short | 9.08 | 30.50 | `main` |
-| 32 | Exp26 easy-to-hard SFT | 8.2633 | 35.2166 | `main` |
-| 33 | Exp14 four-expert top-2 MoE | 8.03 | 35.24 | `origin/exp12-moe` |
-| 34 | Exp01 dense d12, FineWeb long | 7.54 | 69.31 | `main` |
-| 35 | Exp04 SwiGLU d12, FineWeb long | 7.11 | 69.31 | `origin/exp04-swiglu` |
-| 36 | Exp02 dense d24/512, FineWeb | 6.32 | 69.32 | `main` |
-| 37 | Exp03 dense d8/1024, FineWeb | 6.07 | 69.30 | `main` |
-| 38 | Dense d12 baseline, FineWeb short | 6.01 | 35.23 | `main` |
+| 1 | Exp40 30M math RL from Exp20 | **24.8055** | 36.3091 | `main` |
+| 2 | Exp23A math RL from Exp05 | 23.28 | 70.02 | `main` |
+| 3 | Exp29 math RL from Exp20 | 22.8709 | 35.9442 | `main` |
+| 4 | Exp23C mixed math/code RL from Exp05 | 21.87 | 70.02 | `main` |
+| 5 | Exp33 50M math RL from Exp05 | 21.5221 | 71.1627 | `main` |
+| 6 | Exp35 20M math RL from Exp21 | 19.5716 | 70.0403 | `main` |
+| 7 | Exp39 10M math RL from Exp20 | 18.3912 | 35.5898 | `main` |
+| 8 | Exp23B code RL from Exp05 | 17.71 | 70.02 | `main` |
+| 9 | Exp21 0/50/50, 5,040-step SFT | 17.6035 | 69.3107 | `main` |
+| 10 | Exp32 50M math RL from Exp20 | 17.1760 | 36.9963 | `main` |
+| 11 | Exp31 100M math RL from Exp05 | 15.5876 | 72.9309 | `main` |
+| 12 | Exp05 dense d12, 40/30/30, 5,040 steps | 15.30 | 69.31 | `main` |
+| 13 | Exp18A second original SFT pass | 14.49 | 70.46 | `main` |
+| 14 | Exp22 20/40/40, 5,040-step SFT | 14.0351 | 69.3107 | `main` |
+| 15 | Exp30 100M math RL from Exp20 | 12.7372 | 38.7705 | `main` |
+| 16 | Exp20 dense d12, 0/30/70, 2,520 steps | 12.47 | 35.23 | `main` |
+| 17 | Exp07 dense d14, 40/30/30 | 12.37 | 69.28 | `main` |
+| 18 | Exp28 random-order SFT control | 12.2051 | 35.2166 | `main` |
+| 19 | Exp24 progressive domain curriculum | 11.9696 | 35.2301 | `main` |
+| 20 | Exp17 dense d12, 0/50/50, 2,520 steps | 11.95 | 35.23 | `main` |
+| 21 | Exp18B math-weighted SFT | 11.87 | 69.31 | `main` |
+| 22 | Exp08 dense d16, 40/30/30 | 11.85 | 69.35 | `main` |
+| 23 | Exp25 reverse domain curriculum | 11.7837 | 35.2301 | `main` |
+| 24 | Exp18D Python-math SFT | 11.74 | 69.31 | `main` |
+| 25 | Exp15 dense d12, 20/40/40 | 11.70 | 35.23 | `main` |
+| 26 | Exp12 four-expert top-1 MoE | 11.52 | 35.24 | `origin/exp12-moe` |
+| 27 | Exp13 eight-expert top-1 MoE | 11.16 | 35.24 | `origin/exp12-moe` |
+| 28 | Exp06 dense d14, FineWeb only | 11.15 | 69.28 | `main` |
+| 29 | Exp09 dense d12, 40/30/30 short | 10.68 | 35.23 | `main` |
+| 30 | Exp16 dense d12, 20/60/20 | 9.97 | 35.23 | `main` |
+| 31 | Exp18C no SmolTalk SFT | 9.88 | 68.45 | `main` |
+| 32 | Exp18E Python-heavy SFT | 9.16 | 69.31 | `main` |
+| 33 | Exp27 hard-to-easy SFT | 9.1107 | 35.2166 | `main` |
+| 34 | Exp11 dense d10, 40/30/30 short | 9.08 | 30.50 | `main` |
+| 35 | Exp26 easy-to-hard SFT | 8.2633 | 35.2166 | `main` |
+| 36 | Exp14 four-expert top-2 MoE | 8.03 | 35.24 | `origin/exp12-moe` |
+| 37 | Exp01 dense d12, FineWeb long | 7.54 | 69.31 | `main` |
+| 38 | Exp04 SwiGLU d12, FineWeb long | 7.11 | 69.31 | `origin/exp04-swiglu` |
+| 39 | Exp02 dense d24/512, FineWeb | 6.32 | 69.32 | `main` |
+| 40 | Exp03 dense d8/1024, FineWeb | 6.07 | 69.30 | `main` |
+| 41 | Dense d12 baseline, FineWeb short | 6.01 | 35.23 | `main` |
 
-The **best confirmed official configuration** is now `rl:d12_exp23a_math_rl`: Exp05's dense d12/768, 40/30/30 specialized pretraining for 5,040 steps and original SFT, followed by 20M math RL tokens, then greedy evaluation. It scored **23.28** at **2.100710e18 FLOPs (70.02%)**. Exp21 is the strongest observed SFT-only starting model at 17.6035, but has not yet been evaluated after RL.
+The **best confirmed official configuration** is now `rl:d12_exp40_exp20_math_rl_30m`: Exp20's dense d12/768, 0/30/70 FineWeb/FineMath/CodeParrot pretraining for 2,520 steps and original SFT, followed by 30M math RL tokens and greedy evaluation. It scored **24.8055** at **1.0892717023308065e18 FLOPs (36.3091%)**. Exp21 remains the strongest observed SFT-only starting model at 17.6035, but its 20M RL run Exp35 scored 19.5716.
 
 ## Next research direction: where to spend training compute
 
@@ -146,4 +155,4 @@ The Exp23 results make **greater pretraining compute versus greater RL compute a
 
 ## Remaining research questions
 
-Will Exp35 improve on Exp23A/29 when 20M math RL starts from the stronger Exp21 SFT checkpoint? At the **same cumulative FLOPs**, is continued pretraining or fixed RL the better next investment? Can mixed RL avoid the observed 100M math-only collapse on coding validation, and do intermediate checkpoints or output formats explain the decline? Where between 10M and 30M tokens is the useful horizon, and can balanced or sequential math/code RL preserve coding performance? Is Exp23A's gain reproducible, and how do reward sparsity and math/code tradeoffs vary with RL tokens? Do MoE routing gains survive repeated seeds and measured memory/throughput costs? Can either domain schedule beat Exp20 across independent seeds with aggregate source shares matched more closely? Would controlling loss-bearing SFT tokens improve on example-weighted mixtures? These remain open until further controlled runs and operational logs are recorded.
+Will Exp41/42 improve on the observed Exp40 peak near 30M, and will Exp43 show a similar duration effect from Exp05? At the **same cumulative FLOPs**, is continued pretraining or fixed RL the better next investment? Can mixed RL avoid the observed 100M math-only collapse on coding validation, and do intermediate checkpoints or output formats explain the decline? Can balanced or sequential math/code RL preserve coding performance at longer horizons? Is Exp23A's gain reproducible, and how do reward sparsity and math/code tradeoffs vary with RL tokens? Do MoE routing gains survive repeated seeds and measured memory/throughput costs? Can either domain schedule beat Exp20 across independent seeds with aggregate source shares matched more closely? Would controlling loss-bearing SFT tokens improve on example-weighted mixtures? These remain open until further controlled runs and operational logs are recorded.

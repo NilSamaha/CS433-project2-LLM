@@ -1,6 +1,6 @@
 # CS433 Project 2 experiment log
 
-Evidence checked 2026-12-06: committed `results/*.json` on `main`, `origin/exp04-swiglu`, and `origin/exp12-moe`; runners/configs; Git history; and user-provided Kuma training-log and `sacct` excerpts, including corrected Exp28 job 5215659 inventory and segment lines and Exp24/25 packed-token counts. **Confirmed** means a committed full `data/val` result. Exp20, Exp23A/B/C, Exp24–29 and Exp32/33 have completed; Exp21/22 and Exp29–33 have committed results; Exp35 and Exp37–40 are prepared but not run. The initial Exp26–28 attempts failed before optimization; their corrected runs completed. Reported training times and peak allocated GPU memory are tabulated below where logs provide them; unreported values remain unavailable. Slurm elapsed time includes startup, training, SFT and evaluation and is distinct from training time.
+Evidence checked 2026-12-06: committed `results/*.json` on `main`, `origin/exp04-swiglu`, and `origin/exp12-moe`; runners/configs; Git history; and user-provided Kuma training-log and `sacct` excerpts, including corrected Exp28 job 5215659 inventory and segment lines and Exp24/25 packed-token counts. **Confirmed** means a committed full `data/val` result. Exp20–22, Exp23A/B/C, Exp24–33 and Exp35/39/40 have committed results; Exp37/38 are running per the latest team report, while Exp41–43 are prepared but not run. The initial Exp26–28 attempts failed before optimization; their corrected runs completed. Reported training times and peak allocated GPU memory are tabulated below where logs provide them; unreported values remain unavailable. Slurm elapsed time includes startup, training, SFT and evaluation and is distinct from training time.
 
 Common controls unless stated: fixed 32K tokenizer; context 1024, head dimension 128, window pattern `L`; effective pretraining batch 512; SFT mixture `gsm8k:4,mbpp:8,tinygsm:1,smoltalk:1`; official 638-problem validation with one greedy sample, temperature 0, 512 generated tokens maximum. A result's `total_flops` includes pretraining and SFT (and RL if present); the budget is 3e18 FLOPs. Scores and task accuracies below are percentages. Task order is **arithmetic / GSM8K easy / Python math / MBPP easy**. Individual subset sizes are 200 / 147 / 200 / 91; small differences need caution (README §4.3). Source files are the named `runs/<runner>.sh`, `results/<tag>.json`, and any named `configs/mixtures/<mixture>.json`, unless a different branch is specified. Checkpoint source `base`/`sft` and tag are explicit in the runner; the result's `model` field identifies the evaluated checkpoint.
 
@@ -49,6 +49,9 @@ Common controls unless stated: fixed 32K tokenizer; context 1024, head dimension
 | Exp31 `d12_exp31_exp05_math_rl_100m` | 15.5876 | 36.5 / 25.85 / 0.0 / 0.0 | 2.187926e18 (72.9309%) | `main` |
 | Exp32 `d12_exp32_exp20_math_rl_50m` | 17.1760 | 43.0 / 10.20 / 15.5 / 0.0 | 1.109890e18 (36.9963%) | `main` |
 | Exp33 `d12_exp33_exp05_math_rl_50m` | 21.5221 | 33.0 / 21.09 / 32.0 / 0.0 | 2.134880e18 (71.1627%) | `main` |
+| Exp35 `d12_exp35_exp21_math_rl_20m` | 19.5716 | 11.0 / 24.49 / 39.5 / 3.3 | 2.101208e18 (70.0403%) | `main` |
+| Exp39 `d12_exp39_exp20_math_rl_10m` | 18.3912 | 20.5 / 14.97 / 37.0 / 1.1 | 1.067695e18 (35.5898%) | `main` |
+| Exp40 `d12_exp40_exp20_math_rl_30m` | **24.8055** | 43.5 / 16.33 / 35.0 / 4.4 | 1.089272e18 (36.3091%) | `main` |
 
 ### Measured runtime and GPU memory
 
@@ -91,6 +94,9 @@ The supplied `exp*.log`/`baseline-*.log` excerpts report stage-local training ti
 | Exp31 (job 5215901) | — / — / unavailable (final RL step 2016) | unavailable | 39s | 02:09:28 (team report; completed 0:0) |
 | Exp32 (job 5215902) | — / — / unavailable | unavailable | unavailable | 01:02:43 (team report) |
 | Exp33 (job 5215903) | — / — / unavailable | unavailable | unavailable | 01:14:49 (team report) |
+| Exp35 (job 5216124) | — / — / unavailable | unavailable | unavailable | 00:30:14 (team report) |
+| Exp39 (job 5216127) | — / — / unavailable | unavailable | unavailable | 00:15:13 (team report) |
+| Exp40 (job 5216128) | — / — / unavailable | unavailable | unavailable | 00:43:40 (team report) |
 
 ### Questions, controls, outcomes and follow-ups
 
@@ -138,7 +144,7 @@ Exp19A–D were implemented but **deliberately not launched**: their non-greedy 
 
 Exp19 result JSON files remain absent; Exp21/22 results are committed on `main`. Exp23's successful runs imply their required RL manifests (`gsm8k`, `tinygsm`, `mbpp`) were present at training time; their preparation/transfer logs can document the data lineage. See [research summary](RESEARCH_SUMMARY.md) for cross-experiment comparisons and the storage/reproduction record.
 
-**Exp24–28 completed.** The first Exp26–28 attempts failed before training; their corrected runs produced official validation results. Exp20 (`base:d12_exp20_code_heavy:2520`, then original SFT) is a contextual reference: 0/30/70 FineWeb/FineMath/CodeParrot, score **12.47**, **1.056904e18 FLOPs (35.23%)**. Its packing and stopping behavior differ, so **Exp28 is the strictly matched random-order control** for Exp26/27. Exp23A remains the best overall model at 23.28 and 70.02%.
+**Exp24–28 completed.** The first Exp26–28 attempts failed before training; their corrected runs produced official validation results. Exp20 (`base:d12_exp20_code_heavy:2520`, then original SFT) is a contextual reference: 0/30/70 FineWeb/FineMath/CodeParrot, score **12.47**, **1.056904e18 FLOPs (35.23%)**. Its packing and stopping behavior differ, so **Exp28 is the strictly matched random-order control** for Exp26/27. Exp40 is now the best completed overall model at 24.8055 and 36.3091%.
 
 | Experiment | Research question, design and control | Runner / measurement |
 | --- | --- | --- |
@@ -193,9 +199,9 @@ Research question: how do math-RL gains change with token budget and SFT startin
 
 The planner uses **1.35 × 773,851,824 FLOPs per RL token**; the second total column extrapolates Exp23A's measured **2.138919944954669e16 RL FLOPs / 20M tokens**. Exp23A completed 20M tokens in 1,650s; runtime projections exclude queueing, startup, checkpoint writes and evaluation, and reward/rollout throughput may change with the policy. The fixed RL stream draws 16 GSM8K problems per step, so a 100M run could revisit its finite training pool several times; overfitting and reward saturation are risks, not observed results. Each runner uses a distinct checkpoint directory, log and result JSON, verifies the SFT step/ledger and RL manifest, and refuses existing output paths. Its final checkpoint ledger and evaluation report, not these forecasts, determine actual project compute.
 
-### Exp35 and Exp37–40: independent RL follow-ups (prepared; not run)
+### Exp35 and Exp37–40: independent RL follow-ups (35/39/40 completed; 37/38 running)
 
-Each runner starts from its specified original **`sft:<tag>:85`** checkpoint, retains its parent ledger, uses the unchanged fixed RL algorithm, optimizer, rollout and rewards, then runs the official **638-problem greedy** evaluation. Exp21's committed SFT result is **17.6035 at 69.3107%**, the highest pre-RL SFT score in the available results. The table's RL costs use `scripts.plan_budget.stage_cost` with the dense d12 model and the official 1.35 planning factor; parent costs come from the committed result ledgers. **Projected** totals are not checkpoint measurements. Runtime estimates use Exp23A's 20M-math 1,650s, Exp32/33's 50M-math job times, and Exp23C's 20M mixed job time; code reward execution makes mixed throughput uncertain.
+Each runner starts from its specified original **`sft:<tag>:85`** checkpoint, retains its parent ledger, uses the unchanged fixed RL algorithm, optimizer, rollout and rewards, then runs the official **638-problem greedy** evaluation. Exp35/39/40 have committed results; Exp37/38 are running per the team and have no committed result JSON yet. Exp21's committed SFT result is **17.6035 at 69.3107%**, the highest pre-RL SFT score in the available results. The table's RL costs use `scripts.plan_budget.stage_cost` with the dense d12 model and the official 1.35 planning factor; parent costs come from the committed result ledgers. **Projected** totals are not checkpoint measurements. Runtime estimates use Exp23A's 20M-math 1,650s, Exp32/33's 50M-math job times, and Exp23C's 20M mixed job time; code reward execution makes mixed throughput uncertain.
 
 | Experiment and hypothesis | Parent SFT; RL tokens | Matched comparison | Planned RL / cumulative FLOPs (% of 3e18) | Expected runtime / Slurm limit | Runner and output tag |
 | --- | --- | --- | ---: | --- | --- |
@@ -205,9 +211,25 @@ Each runner starts from its specified original **`sft:<tag>:85`** checkpoint, re
 | Exp39: a shorter horizon may retain coding | Exp20:85; math 10M, code 0 | Exp29, 20M math-only | 1.044700e16 / 1.067351e18 (35.5784%) | ~15–25m / 2h | `runs/exp39_exp20_math_rl_10m.sh`; `d12_exp39_exp20_math_rl_10m` |
 | Exp40: intermediate horizon may locate a useful duration | Exp20:85; math 30M, code 0 | Exp29 (20M), Exp32 (50M) | 3.134100e16 / 1.088245e18 (36.2748%) | ~40–60m / 3h | `runs/exp40_exp20_math_rl_30m.sh`; `d12_exp40_exp20_math_rl_30m` |
 
+**Observed Exp35/39/40 (result commit `f90da8a`):** Exp35 job **5216124** finished in **00:30:14**, scoring **19.5716** at **2.1012081293829962e18 FLOPs (70.0403%)**, including **2.1886850738772336e16 RL FLOPs**. Its arithmetic/GSM8K-easy/Python-math/MBPP-easy accuracies were **11.0%/24.49%/39.5%/3.3%**. Exp39 job **5216127** finished in **00:15:13**, scoring **18.3912** at **1.0676948695831383e18 (35.5898%)**, including **1.0791078194220528e16 RL FLOPs**; its task accuracies were **20.5%/14.97%/37.0%/1.1%**. Exp40 job **5216128** finished in **00:43:40**, scoring **24.8055** at **1.0892717023308065e18 (36.3091%)**, including **3.236791094188872e16 RL FLOPs**; its task accuracies were **43.5%/16.33%/35.0%/4.4%**. The committed JSONs verify scores, tasks, ledgers, budget compliance and greedy evaluation; job IDs and runtimes are team-reported.
+
+**Exp20 math-only RL duration series:** **0M: 12.47; 10M Exp39: 18.39; 20M Exp29: 22.87; 30M Exp40: 24.81; 50M Exp32: 17.18; 100M Exp30: 12.74.** Exp40 is the best observed duration in this tested set and the best completed overall model, but neither a global optimum nor a replicated effect is established. Exp21's stronger pre-RL SFT score (**17.60**) yielded **19.57** after 20M math RL (Exp35), below both Exp05→Exp23A (**23.28**) and Exp20→Exp29 (**22.87**) at the same nominal RL-token horizon. Starting SFT score alone did not predict the best post-RL score in these runs; pretraining mixtures/durations differ, and no causal mechanism is isolated. Different RL horizons also change the official learning-rate schedule, and single runs remain noisy.
+
 All five planner totals are below **3e18**. Each runner validates the SFT model/metadata at step 85, parent FLOPs and required fixed RL manifests and `train.jsonl` files, and refuses existing output checkpoint/result paths. Mixed runs need GSM8K, TinyGSM and MBPP RL data; math-only runs need GSM8K. No data preparation or tokenizer training is performed. The result JSON path is `results/<output-tag>.json`; Slurm names and logs are `RN-expNN` and `expNN-%j.log`.
 
 Exp37/38 and their 50M math-only references are **token-matched**, not guaranteed **actual-FLOP-matched**: math and code problems have different prompt/generation lengths and execution patterns, so final ledgers must be compared. Exp35's 20M reference models also have different parent mixtures and pretraining durations. Different RL horizons change the official linear learning-rate schedule, and independent runs cannot establish when a single trajectory begins to forget. The comparisons test the **potential catastrophic-forgetting or over-specialization hypothesis**; answer formatting and generation behavior remain alternative explanations. Exp36 is deliberately not implemented and is now deprioritized after the 100M math-only outcomes.
+
+### Exp41–43: math-only RL duration refinement (prepared; not run)
+
+Each run independently loads the **original SFT step 85**, not an RL checkpoint, and uses the same fixed RL optimizer, rewards, rollouts, datasets, tokenizer and official 638-problem greedy evaluation. Its unique tag names its checkpoint, `results/<tag>.json` and `expNN-%j.log`; every runner checks the parent model/meta, ledger and GSM8K RL manifest/train file and refuses existing outputs. The official planner's 1.35 RL factor and committed SFT ledgers give the estimates below; actual rollout and update FLOPs will come from each new checkpoint ledger. Each job reserves **3 hours** on one Kuma L40S GPU.
+
+| Experiment and hypothesis | Parent SFT; math/code tokens | Comparison | Planned RL / cumulative FLOPs (% of 3e18) | Expected runtime | Runner / output tag |
+| --- | --- | --- | ---: | --- | --- |
+| Exp41: 25M might retain more coding and improve overall score | `d12_exp20_code_heavy:85`; 25M/0 | Exp29 20M, Exp40 30M | 2.611750e16 / 1.083021e18 (36.1007%) | ~35–45m | `runs/exp41_exp20_math_rl_25m.sh` / `d12_exp41_exp20_math_rl_25m` |
+| Exp42: optimum might extend slightly past 30M | `d12_exp20_code_heavy:85`; 35M/0 | Exp40 30M, Exp32 50M | 3.656450e16 / 1.093468e18 (36.4489%) | ~50–65m | `runs/exp42_exp20_math_rl_35m.sh` / `d12_exp42_exp20_math_rl_35m` |
+| Exp43: 30M might help the longer-pretrained model | `d12_exp05_specialized:85`; 30M/0 | Exp23A 20M, Exp33 50M | 3.134100e16 / 2.110662e18 (70.3554%) | ~45–60m | `runs/exp43_exp05_math_rl_30m.sh` / `d12_exp43_exp05_math_rl_30m` |
+
+All planned totals are below **3e18 FLOPs**. Exp41/42 bracket the observed Exp40 result with the same Exp20 SFT parent; Exp43 tests transfer of the duration finding to Exp05. Nominal RL-token budgets do not guarantee equal actual FLOPs, and different RL horizons change the learning-rate schedule. The **30M best-observed** conclusion is provisional because only a few durations and one seed per condition have been evaluated. Exp37/38 remain running and unchanged.
 
 ### Exp34: token-balanced SFT feasibility (proposal only)
 

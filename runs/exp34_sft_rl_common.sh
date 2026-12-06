@@ -2,7 +2,11 @@
 # Shared startup and training path for the three independently trained Exp34 jobs.
 # The caller sets candidate, sft_tag and rl_tag, and owns its Slurm directives.
 set -euo pipefail
-cd "${SLURM_SUBMIT_DIR:?Submit from the repository root}"
+[[ -n ${repo_dir:-} && -f "$repo_dir/README.md" && -f "$repo_dir/runs/exp34_sft_rl_common.sh" ]] || {
+    echo "Invalid repository path for Exp34: ${repo_dir:-unset}" >&2
+    exit 1
+}
+cd "$repo_dir"
 export NANOCHAT_BASE_DIR="/scratch/$USER/nanochat"
 export OMP_NUM_THREADS=1
 source "$HOME/projects/CS433-project2-LLM/.venv/bin/activate"

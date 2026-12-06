@@ -2,7 +2,11 @@
 # Shared continuation path for Exp49–53; each caller sets source_kind,
 # source_tag, output_tag, math_tokens and code_tokens.
 set -euo pipefail
-cd "${SLURM_SUBMIT_DIR:?Submit from the repository root}"
+[[ -n ${repo_dir:-} && -f "$repo_dir/README.md" && -f "$repo_dir/runs/exp49_53_rl_common.sh" ]] || {
+    echo "Invalid repository path for Exp49–53: ${repo_dir:-unset}" >&2
+    exit 1
+}
+cd "$repo_dir"
 export NANOCHAT_BASE_DIR="/scratch/$USER/nanochat"
 export OMP_NUM_THREADS=1
 source "$HOME/projects/CS433-project2-LLM/.venv/bin/activate"

@@ -34,10 +34,19 @@ def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def setup_shell(root, runner_name, common_name):
-    runs = root / "runs"
+def setup_shell(root, runner_name, common_name, *, spool=False):
+    work = root / "work"
+    work.mkdir()
+    (work / "results").mkdir()
+    write(work / "README.md", "fixture repository")
+    runs = work / "runs"
     runs.mkdir()
-    shutil.copyfile(ROOT / "runs" / runner_name, runs / runner_name)
+    if spool:
+        wrapper = root / "var" / "spool" / "slurmd" / "job5220297" / "slurm_script"
+        wrapper.parent.mkdir(parents=True)
+    else:
+        wrapper = runs / runner_name
+    shutil.copyfile(ROOT / "runs" / runner_name, wrapper)
     common = (ROOT / "runs" / common_name).read_text()
     original = 'export NANOCHAT_BASE_DIR="/scratch/$USER/nanochat"'
     assert common.count(original) == 1
@@ -50,14 +59,15 @@ def setup_shell(root, runner_name, common_name):
           'if [ "$1" = "-u" ]; then printf "%s\\n" "$*" >> "$CALL_LOG"; exit 89; fi\n'
           'exec "$REAL_PYTHON" "$@"\n')
     python.chmod(0o755)
-    work = root / "work"
-    work.mkdir()
-    (work / "results").mkdir()
     env = dict(os.environ, HOME=str(root / "home"), FIXTURE_BASE=str(root / "nanochat"),
                FAKEBIN=str(fakebin), REAL_PYTHON=sys.executable,
                CALL_LOG=str(root / "calls.txt"), SLURM_SUBMIT_DIR=str(work),
                PYTHONPATH=str(ROOT))
-    return runs / runner_name, work, env
+    if spool:
+        env["SLURM_JOB_ID"] = "5220297"
+    else:
+        env.pop("SLURM_JOB_ID", None)
+    return wrapper, work, env
 
 
 def run(runner, work, env):
@@ -65,8 +75,9 @@ def run(runner, work, env):
                           capture_output=True)
 
 
-def setup_sft(root, name):
-    runner, work, env = setup_shell(root, SFT_RUNNERS[name], "exp34_sft_rl_common.sh")
+def setup_sft(root, name, *, spool=False):
+    runner, work, env = setup_shell(root, SFT_RUNNERS[name], "exp34_sft_rl_common.sh",
+                                    spool=spool)
     result = json.loads((ROOT / "results" / "d12_exp20_code_heavy.json").read_text())
     write(work / "results" / "d12_exp20_code_heavy.json", result)
     checkpoint = root / "nanochat" / "base_checkpoints" / "d12_exp20_code_heavy"
@@ -102,9 +113,9 @@ def setup_sft(root, name):
     return runner, work, env
 
 
-def setup_rl(root, exp):
+def setup_rl(root, exp, *, spool=False):
     name, kind, tag, math_tokens, code_tokens = RL_RUNNERS[exp]
-    runner, work, env = setup_shell(root, name, "exp49_53_rl_common.sh")
+    runner, work, env = setup_shell(root, name, "exp49_53_rl_common.sh", spool=spool)
     result = json.loads((ROOT / "results" / f"{tag}.json").read_text())
     write(work / "results" / f"{tag}.json", result)
     checkpoint = root / "nanochat" / ("chatrl_checkpoints" if kind == "rl" else "chatsft_checkpoints") / tag
@@ -144,6 +155,40 @@ def setup_rl(root, exp):
 
 
 class NewRunnerStartupTests(unittest.TestCase):
+    def test_slurm_spool_copies_find_shared_runners_in_submit_repository(self):
+        for name in SFT_RUNNERS:
+            with self.subTest(candidate=name), tempfile.TemporaryDirectory() as temp:
+                runner, work, env = setup_sft(Path(temp), name, spool=True)
+                self.assertEqual(runner.name, "slurm_script")
+                self.assertNotEqual(runner.parent, work / "runs")
+                result = run(runner, work, env)
+                self.assertEqual(result.returncode, 89, result.stdout + result.stderr)
+                self.assertIn(f"Verified {name}: inventory", result.stdout)
+        for exp in RL_RUNNERS:
+            with self.subTest(exp=exp), tempfile.TemporaryDirectory() as temp:
+                runner, work, env = setup_rl(Path(temp), exp, spool=True)
+                self.assertEqual(runner.name, "slurm_script")
+                self.assertNotEqual(runner.parent, work / "runs")
+                result = run(runner, work, env)
+                self.assertEqual(result.returncode, 89, result.stdout + result.stderr)
+                self.assertIn("Verified final", result.stdout)
+
+    def test_local_fallback_uses_wrapper_repository(self):
+        with tempfile.TemporaryDirectory() as temp:
+            runner, work, env = setup_rl(Path(temp), 49)
+            env.pop("SLURM_SUBMIT_DIR")
+            result = run(runner, work, env)
+            self.assertEqual(result.returncode, 89, result.stdout + result.stderr)
+            self.assertIn("Verified final", result.stdout)
+
+    def test_spool_copy_rejects_wrong_submit_directory(self):
+        with tempfile.TemporaryDirectory() as temp:
+            runner, work, env = setup_sft(Path(temp), "Exp34A", spool=True)
+            env["SLURM_SUBMIT_DIR"] = str(Path(temp) / "missing-repository")
+            result = run(runner, work, env)
+            self.assertIn("Invalid repository or missing shared runner", result.stderr)
+            self.assertFalse(Path(env["CALL_LOG"]).exists())
+
     def test_three_sft_paths_reach_training_with_exact_inventory(self):
         for name in SFT_RUNNERS:
             with self.subTest(candidate=name), tempfile.TemporaryDirectory() as temp:

@@ -48,7 +48,9 @@ Exp19A–D have implemented diagnostic runners for 4/8/16 samples at temperature
 
 ### Curriculum learning
 
-**Exp26–28 completed; Exp24/25 were running in the latest supplied status.** Exp20, the best completed short-pretraining model (12.47 at 35.23%), is their contextual reference. Exp24 and Exp25 independently train dense d12 from scratch for 2,520 steps, comparing 50/50 → 30/70 → 10/90 and its reverse across 630/1,260/630 steps (FineMath/CodeParrot). Both target aggregate **30/70** and ~35.23% cumulative budget. `base_train --mixture-schedule` keeps one continuous optimizer and learning-rate/weight-decay schedule while switching source quotas inside the existing loader; it logs actual packed input tokens by source/stage. This tests *domain order*, not measured difficulty. The loader retains source streams through transitions, but checkpoint resumption does not serialize its document buffer exactly.
+**Exp25–28 completed; Exp24 was running in the latest supplied status.** Exp20, the best completed short-pretraining model (12.47 at 35.23%), is their contextual reference. Exp24 and Exp25 independently train dense d12 from scratch for 2,520 steps, comparing 50/50 → 30/70 → 10/90 and its reverse across 630/1,260/630 steps (FineMath/CodeParrot). Both target aggregate **30/70** and ~35.23% cumulative budget. `base_train --mixture-schedule` keeps one continuous optimizer and learning-rate/weight-decay schedule while switching source quotas inside the existing loader; it logs actual packed input tokens by source/stage. This tests *domain order*, not measured difficulty. The loader retains source streams through transitions, but checkpoint resumption does not serialize its document buffer exactly.
+
+**Exp25 reverse domain order** scored **11.7837 at 35.2301%**, below fixed-mixture Exp20's **12.47** at the same recorded FLOPs. FineMath packed-token shares by stage were **10.376%, 30.834%, 53.137%**; aggregate FineMath/CodeParrot consumption was **413,474,196/907,731,564 tokens**, or **31.2952%/68.7048%** against the intended 30/70. The **1.2952-point** aggregate mixture deviation is within tolerance and confirms a changed source order, but limits strict attribution to ordering. Arithmetic and MBPP-easy accuracy rose relative to Exp20, while GSM8K easy, Python math and overall score fell. The opposite-order Exp24 result remains pending.
 
 Exp26 (easy→hard), Exp27 (hard→easy) and Exp28 (seeded random) each start at **`base:d12_exp20_code_heavy:2520`**, use the original SFT mixture and a cap of 85 steps, and are designed to differ only in minibatch order. All initial jobs failed during inventory construction because an early one-pass exhaustion flag was incorrectly treated as an error against 85 steps. The corrected path does not wrap the source, uses only complete optimizer minibatches, derives the learning-rate horizon from the inventory, and charges actual-step FLOPs. All three corrected jobs completed; their committed JSONs report **8.2633, 9.1107 and 12.2051**, respectively, at identical **1.0564980701638164e18 cumulative FLOPs (35.2166%)**. Exp28 is the matched random-order control: hard-to-easy beat easy-to-hard but neither beat random order. Exp20 scored 12.47, but its packing and stopping mechanism differ, so it is contextual rather than strictly matched.
 
@@ -75,24 +77,25 @@ Full official validation scores, descending. Exp18F checkpoints are excluded bec
 | 9 | Exp17 dense d12, 0/50/50, 2,520 steps | 11.95 | 35.23 | `main` |
 | 10 | Exp18B math-weighted SFT | 11.87 | 69.31 | `main` |
 | 11 | Exp08 dense d16, 40/30/30 | 11.85 | 69.35 | `main` |
-| 12 | Exp18D Python-math SFT | 11.74 | 69.31 | `main` |
-| 13 | Exp15 dense d12, 20/40/40 | 11.70 | 35.23 | `main` |
-| 14 | Exp12 four-expert top-1 MoE | 11.52 | 35.24 | `origin/exp12-moe` |
-| 15 | Exp13 eight-expert top-1 MoE | 11.16 | 35.24 | `origin/exp12-moe` |
-| 16 | Exp06 dense d14, FineWeb only | 11.15 | 69.28 | `main` |
-| 17 | Exp09 dense d12, 40/30/30 short | 10.68 | 35.23 | `main` |
-| 18 | Exp16 dense d12, 20/60/20 | 9.97 | 35.23 | `main` |
-| 19 | Exp18C no SmolTalk SFT | 9.88 | 68.45 | `main` |
-| 20 | Exp18E Python-heavy SFT | 9.16 | 69.31 | `main` |
-| 21 | Exp27 hard-to-easy SFT | 9.1107 | 35.2166 | `main` |
-| 22 | Exp11 dense d10, 40/30/30 short | 9.08 | 30.50 | `main` |
-| 23 | Exp26 easy-to-hard SFT | 8.2633 | 35.2166 | `main` |
-| 24 | Exp14 four-expert top-2 MoE | 8.03 | 35.24 | `origin/exp12-moe` |
-| 25 | Exp01 dense d12, FineWeb long | 7.54 | 69.31 | `main` |
-| 26 | Exp04 SwiGLU d12, FineWeb long | 7.11 | 69.31 | `origin/exp04-swiglu` |
-| 27 | Exp02 dense d24/512, FineWeb | 6.32 | 69.32 | `main` |
-| 28 | Exp03 dense d8/1024, FineWeb | 6.07 | 69.30 | `main` |
-| 29 | Dense d12 baseline, FineWeb short | 6.01 | 35.23 | `main` |
+| 12 | Exp25 reverse domain curriculum | 11.7837 | 35.2301 | `main` |
+| 13 | Exp18D Python-math SFT | 11.74 | 69.31 | `main` |
+| 14 | Exp15 dense d12, 20/40/40 | 11.70 | 35.23 | `main` |
+| 15 | Exp12 four-expert top-1 MoE | 11.52 | 35.24 | `origin/exp12-moe` |
+| 16 | Exp13 eight-expert top-1 MoE | 11.16 | 35.24 | `origin/exp12-moe` |
+| 17 | Exp06 dense d14, FineWeb only | 11.15 | 69.28 | `main` |
+| 18 | Exp09 dense d12, 40/30/30 short | 10.68 | 35.23 | `main` |
+| 19 | Exp16 dense d12, 20/60/20 | 9.97 | 35.23 | `main` |
+| 20 | Exp18C no SmolTalk SFT | 9.88 | 68.45 | `main` |
+| 21 | Exp18E Python-heavy SFT | 9.16 | 69.31 | `main` |
+| 22 | Exp27 hard-to-easy SFT | 9.1107 | 35.2166 | `main` |
+| 23 | Exp11 dense d10, 40/30/30 short | 9.08 | 30.50 | `main` |
+| 24 | Exp26 easy-to-hard SFT | 8.2633 | 35.2166 | `main` |
+| 25 | Exp14 four-expert top-2 MoE | 8.03 | 35.24 | `origin/exp12-moe` |
+| 26 | Exp01 dense d12, FineWeb long | 7.54 | 69.31 | `main` |
+| 27 | Exp04 SwiGLU d12, FineWeb long | 7.11 | 69.31 | `origin/exp04-swiglu` |
+| 28 | Exp02 dense d24/512, FineWeb | 6.32 | 69.32 | `main` |
+| 29 | Exp03 dense d8/1024, FineWeb | 6.07 | 69.30 | `main` |
+| 30 | Dense d12 baseline, FineWeb short | 6.01 | 35.23 | `main` |
 
 The **best confirmed official configuration** is now `rl:d12_exp23a_math_rl`: Exp05's dense d12/768, 40/30/30 specialized pretraining for 5,040 steps and original SFT, followed by 20M math RL tokens, then greedy evaluation. It scored **23.28** at **2.100710e18 FLOPs (70.02%)**. Exp21/22 could change the ranking when their results become available.
 
@@ -102,7 +105,7 @@ The Exp23 results make **greater pretraining compute versus greater RL compute a
 
 ## Compute, uncertainty and reproducibility
 
-- **Matched-compute comparisons:** Exp01 vs Exp04 vs Exp05 (~69.31%); Exp06 vs Exp07 (~69.28%); Exp09 vs Exp12–17 and Exp20 (~35.23–35.24%); Exp05 vs Exp18B/D/E (69.31%); Exp23A/B/C (~70.02%); Exp26/27/28 (**35.2166%** with the same fixed-inventory SFT recipe). Exp20 is contextual for Exp26–28 because its SFT packing and stopping behavior differ. Exp18A, Exp18C, Exp11, and short-versus-long comparisons are not exactly matched. Branch architectures are evaluated under the same official suite, but no independent-seed repeats or confidence intervals were committed. The README notes subset standard error can reach about 3.5 percentage points.
+- **Matched-compute comparisons:** Exp01 vs Exp04 vs Exp05 (~69.31%); Exp06 vs Exp07 (~69.28%); Exp09 vs Exp12–17, Exp20 and Exp25 (~35.23–35.24%); Exp05 vs Exp18B/D/E (69.31%); Exp23A/B/C (~70.02%); Exp26/27/28 (**35.2166%** with the same fixed-inventory SFT recipe). Exp20 is contextual for Exp26–28 because its SFT packing and stopping behavior differ. Exp18A, Exp18C, Exp11, and short-versus-long comparisons are not exactly matched. Branch architectures are evaluated under the same official suite, but no independent-seed repeats or confidence intervals were committed. The README notes subset standard error can reach about 3.5 percentage points.
 - **Prefill FLOP correction:** Commit `5fa3db6` changed only `nanochat/gpt.py::estimate_prefill_flops` for full-context attention. The old causal-triangle estimate was **7.31% low** against the official math-SDPA FLOP counter at d12/1024; the corrected dense-square count passes the unchanged 5% check. Prior pretraining and SFT ledger budgets use `estimate_flops()`, which did not change, so their reported training budgets remain valid. Previously saved informational inference-FLOP values remain historical; future RL rollout ledgers use the corrected prefill estimate. `nanochat/compute.py` and the official checker were not changed.
 - **Storage:** The team reports that `$HOME` is shared between Jed and Kuma **for the same user**, not automatically across teammates. Its repository and `.venv` are at `$HOME/projects/CS433-project2-LLM`; the baseline also has a personal home backup at `~/nanochat_backup/baseline`. The Jed and Kuma `/scratch/$USER/nanochat` directories are **cluster-specific**: Jed's CPU job prepares RL data; a manual `rsync` copies `data/rl/` and manifests to Kuma; Kuma L40S jobs read prepared data/tokenizer and write checkpoints on its scratch. The team directory is `/work/cs-433/RN`, but its quota prevented archiving large checkpoints there. Runners, configs and small result JSONs are versioned in Git. SCITAS describes `/scratch` as temporary high-performance storage with a deletion policy; important checkpoints need a separately verified durable copy. See [SCITAS filesystem guidance](https://scitas-doc.epfl.ch/user-guide/data-management/how-to-use-filesystems/) and [scratch policy](https://scitas-doc.epfl.ch/storage/scratch_fs/).
 - **Reproduce:** Select the commit/branch named in the experiment log; use the fixed tokenizer and only catalog data built by `scripts.prepare_data`, with the runner's mixture JSON. Run its isolated pretraining → SFT → `scripts.evaluate` chain (or the Exp18/19/23 checkpoint source specified in its runner). The MoE and SwiGLU code/results live on their respective branches; do not assume those architectures exist on `main`. Preserve manifest fingerprints and checkpoint ledgers, run `scripts.check_flops` on the architecture, and evaluate the final submission with official greedy defaults. The full reproduction runners on the MoE branch also describe dataset/tokenizer preparation; the SCITAS runners reuse prepared scratch data.
@@ -110,4 +113,4 @@ The Exp23 results make **greater pretraining compute versus greater RL compute a
 
 ## Remaining research questions
 
-Will Exp21's 5,040-step 0/50/50 or Exp22's 20/40/40 beat Exp20 or Exp23A? At the **same cumulative FLOPs**, is continued pretraining or fixed RL the better next investment? Do math-RL gains scale from 20M to 50M/100M tokens on Exp20 and Exp05, and how much does starting-model quality matter? Is Exp23A's gain reproducible, and how do reward sparsity and math/code tradeoffs vary with RL tokens? Do MoE routing gains survive repeated seeds and measured memory/throughput costs? Can Exp24/25's domain ordering beat their fixed-mixture control? Would controlling loss-bearing SFT tokens improve on example-weighted mixtures? These remain open until further controlled runs and operational logs are recorded.
+Will Exp21's 5,040-step 0/50/50 or Exp22's 20/40/40 beat Exp20 or Exp23A? At the **same cumulative FLOPs**, is continued pretraining or fixed RL the better next investment? Do math-RL gains scale from 20M to 50M/100M tokens on Exp20 and Exp05, and how much does starting-model quality matter? Is Exp23A's gain reproducible, and how do reward sparsity and math/code tradeoffs vary with RL tokens? Do MoE routing gains survive repeated seeds and measured memory/throughput costs? Does Exp24's opposite domain order outperform Exp25 or the fixed-mixture Exp20 control? Would controlling loss-bearing SFT tokens improve on example-weighted mixtures? These remain open until further controlled runs and operational logs are recorded.

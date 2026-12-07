@@ -1,9 +1,9 @@
 #!/bin/bash
-# Shared continuation path for Exp49–53; each caller sets source_kind,
+# Shared continuation path for Exp49–57; each caller sets source_kind,
 # source_tag, output_tag, math_tokens and code_tokens.
 set -euo pipefail
 [[ -n ${repo_dir:-} && -f "$repo_dir/README.md" && -f "$repo_dir/runs/exp49_53_rl_common.sh" ]] || {
-    echo "Invalid repository path for Exp49–53: ${repo_dir:-unset}" >&2
+    echo "Invalid repository path for sequential RL: ${repo_dir:-unset}" >&2
     exit 1
 }
 cd "$repo_dir"
@@ -21,6 +21,9 @@ target_checkpoint="$NANOCHAT_BASE_DIR/chatrl_checkpoints/$output_tag"
 result_file="results/$output_tag.json"
 [[ -d "$source_checkpoint" ]] || { echo "Missing parent checkpoint directory: $source_checkpoint" >&2; exit 1; }
 required_files=("$parent_result")
+if [[ "$source_tag" == d12_exp52_exp46_math_rl_5m ]]; then
+    required_files+=("results/d12_exp46_exp40_code_rl_5m.json")
+fi
 if (( math_tokens > 0 )); then
     required_files+=("$NANOCHAT_BASE_DIR/data/rl/gsm8k/manifest.json")
     required_files+=("$NANOCHAT_BASE_DIR/data/rl/gsm8k/train.jsonl")
@@ -79,6 +82,19 @@ elif tag == "d12_exp46_exp40_code_rl_5m":
     assert rl_stages[0]["model_tag"] == "d12_exp40_exp20_math_rl_30m"
     assert rl_stages[0]["step"] == 714
     assert last["parent"] == "rl:d12_exp40_exp20_math_rl_30m:714"
+elif tag == "d12_exp52_exp46_math_rl_5m":
+    assert len(rl_stages) == 3
+    assert [stage["model_tag"] for stage in rl_stages] == [
+        "d12_exp40_exp20_math_rl_30m",
+        "d12_exp46_exp40_code_rl_5m",
+        tag,
+    ]
+    assert rl_stages[0]["step"] == 714
+    assert rl_stages[1]["parent"] == "rl:d12_exp40_exp20_math_rl_30m:714"
+    assert last["parent"] == f"rl:d12_exp46_exp40_code_rl_5m:{rl_stages[1]['step']}"
+    ancestor = json.loads(Path("results/d12_exp46_exp40_code_rl_5m.json").read_text(encoding="utf-8"))
+    assert math.isclose(sum(stage["flops"] for stage in ledger["stages"][:-1]),
+                        ancestor["budget"]["total_flops"], rel_tol=1e-9)
 assert math.isclose(ledger["train_flops"], budget["total_flops"], rel_tol=1e-9)
 assert math.isclose(sum(stage["flops"] for stage in ledger["stages"] if stage["stage"] == "rl"),
                     budget["rl_flops"], rel_tol=1e-9)

@@ -22,6 +22,10 @@ RL_RUNNERS = {
     51: ("exp51_exp40_code_rl_20m.sh", "rl", "d12_exp40_exp20_math_rl_30m", 0, 20_000_000),
     52: ("exp52_exp46_math_rl_5m.sh", "rl", "d12_exp46_exp40_code_rl_5m", 5_000_000, 0),
     53: ("exp53_exp20_mixed_rl_35m.sh", "sft", "d12_exp20_code_heavy", 30_000_000, 5_000_000),
+    54: ("exp54_exp52_code_rl_2p5m.sh", "rl", "d12_exp52_exp46_math_rl_5m", 0, 2_500_000),
+    55: ("exp55_exp52_code_rl_5m.sh", "rl", "d12_exp52_exp46_math_rl_5m", 0, 5_000_000),
+    56: ("exp56_exp52_math_rl_10m.sh", "rl", "d12_exp52_exp46_math_rl_5m", 10_000_000, 0),
+    57: ("exp57_exp46_math_rl_10m.sh", "rl", "d12_exp46_exp40_code_rl_5m", 10_000_000, 0),
 }
 
 
@@ -118,22 +122,31 @@ def setup_rl(root, exp, *, spool=False):
     runner, work, env = setup_shell(root, name, "exp49_53_rl_common.sh", spool=spool)
     result = json.loads((ROOT / "results" / f"{tag}.json").read_text())
     write(work / "results" / f"{tag}.json", result)
+    if tag == "d12_exp52_exp46_math_rl_5m":
+        write(work / "results" / "d12_exp46_exp40_code_rl_5m.json",
+              json.loads((ROOT / "results" / "d12_exp46_exp40_code_rl_5m.json").read_text()))
     checkpoint = root / "nanochat" / ("chatrl_checkpoints" if kind == "rl" else "chatsft_checkpoints") / tag
-    step = 714 if tag == "d12_exp40_exp20_math_rl_30m" else 85 if kind == "sft" else 220
+    step = 714 if tag == "d12_exp40_exp20_math_rl_30m" else 85 if kind == "sft" else 231 if tag == "d12_exp52_exp46_math_rl_5m" else 220
     write(checkpoint / f"model_{step:06d}.pt", "fixture")
     budget = result["budget"]
     stages = [{"stage": "base_train", "flops": budget["pretrain_flops"]},
               {"stage": "sft", "flops": budget["sft_flops"], "step": 85,
                "model_tag": "d12_exp20_code_heavy"}]
     if kind == "rl":
-        if tag == "d12_exp46_exp40_code_rl_5m":
+        if tag in ("d12_exp46_exp40_code_rl_5m", "d12_exp52_exp46_math_rl_5m"):
             first = json.loads((ROOT / "results" / "d12_exp40_exp20_math_rl_30m.json").read_text())
             first_rl = first["budget"]["rl_flops"]
             stages.append({"stage": "rl", "flops": first_rl,
                            "model_tag": "d12_exp40_exp20_math_rl_30m", "step": 714})
-            stages.append({"stage": "rl", "flops": budget["rl_flops"] - first_rl,
-                           "model_tag": tag, "step": step,
+            second = (json.loads((ROOT / "results" / "d12_exp46_exp40_code_rl_5m.json").read_text())
+                      if tag == "d12_exp52_exp46_math_rl_5m" else result)
+            stages.append({"stage": "rl", "flops": second["budget"]["rl_flops"] - first_rl,
+                           "model_tag": "d12_exp46_exp40_code_rl_5m", "step": 220,
                            "parent": "rl:d12_exp40_exp20_math_rl_30m:714"})
+            if tag == "d12_exp52_exp46_math_rl_5m":
+                stages.append({"stage": "rl", "flops": budget["rl_flops"] - second["budget"]["rl_flops"],
+                               "model_tag": tag, "step": step,
+                               "parent": "rl:d12_exp46_exp40_code_rl_5m:220"})
         else:
             stages.append({"stage": "rl", "flops": budget["rl_flops"],
                            "model_tag": tag, "step": step,
@@ -218,7 +231,7 @@ class NewRunnerStartupTests(unittest.TestCase):
             self.assertIn("Output already exists", result.stderr)
             self.assertFalse(Path(env["CALL_LOG"]).exists())
 
-    def test_five_rl_paths_reach_training_with_correct_parent_and_budget(self):
+    def test_all_rl_paths_reach_training_with_correct_parent_and_budget(self):
         for exp, (_name, kind, tag, math_tokens, code_tokens) in RL_RUNNERS.items():
             with self.subTest(exp=exp), tempfile.TemporaryDirectory() as temp:
                 runner, work, env = setup_rl(Path(temp), exp)
@@ -230,7 +243,34 @@ class NewRunnerStartupTests(unittest.TestCase):
                 self.assertIn(f"--source={kind}", call)
                 self.assertIn(f"--math-tokens={math_tokens}", call)
                 self.assertIn(f"--code-tokens={code_tokens}", call)
+                if exp in (54, 55, 56):
+                    self.assertIn("--model-step=231", call)
                 self.assertNotIn("+", call)
+
+    def test_exp52_parent_step_must_match_its_evaluation_ledger(self):
+        with tempfile.TemporaryDirectory() as temp:
+            runner, work, env = setup_rl(Path(temp), 54, spool=True)
+            meta = (Path(env["FIXTURE_BASE"]) / "chatrl_checkpoints" /
+                    "d12_exp52_exp46_math_rl_5m" / "meta_000231.json")
+            data = json.loads(meta.read_text())
+            data["compute_ledger"]["stages"][-1]["step"] = 230
+            write(meta, data)
+            result = run(runner, work, env)
+            self.assertNotEqual(result.returncode, 89)
+            self.assertIn("AssertionError", result.stderr)
+            self.assertFalse(Path(env["CALL_LOG"]).exists())
+
+    def test_exp52_parent_inherits_verified_exp46_ledger(self):
+        with tempfile.TemporaryDirectory() as temp:
+            runner, work, env = setup_rl(Path(temp), 56, spool=True)
+            ancestor_result = work / "results" / "d12_exp46_exp40_code_rl_5m.json"
+            ancestor = json.loads(ancestor_result.read_text())
+            ancestor["budget"]["total_flops"] = 0
+            write(ancestor_result, ancestor)
+            result = run(runner, work, env)
+            self.assertNotEqual(result.returncode, 89)
+            self.assertIn("AssertionError", result.stderr)
+            self.assertFalse(Path(env["CALL_LOG"]).exists())
 
     def test_rl_wrong_parent_ledger_and_missing_data_fail_before_training(self):
         with tempfile.TemporaryDirectory() as temp:

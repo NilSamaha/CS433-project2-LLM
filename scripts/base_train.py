@@ -62,6 +62,7 @@ parser.add_argument("--fp8-recipe", type=str, default="tensorwise", choices=["ro
 parser.add_argument("--mixture", type=str, default="configs/mixtures/baseline.json", help="data mixture: json file, inline json, or 'source:weight,...'")
 parser.add_argument("--mixture-schedule", type=str, default=None, help="optional JSON stages with steps and sources; keeps one optimizer and LR schedule")
 parser.add_argument("--mixture-max-deviation", type=float, default=0.02, help="maximum absolute aggregate packed-token share error for a mixture schedule")
+parser.add_argument("--log-packed-source-tokens", action="store_true", help="record packed input-token counts by source without changing mixture selection")
 # Model architecture
 parser.add_argument("--depth", type=int, default=12, help="depth of the Transformer model")
 parser.add_argument("--aspect-ratio", type=int, default=64, help="model_dim = depth * aspect_ratio")
@@ -373,7 +374,7 @@ if curriculum_stages is not None:
     for index, stage in enumerate(curriculum_stages):
         print0(f"Curriculum stage {index + 1}: {stage.steps} steps, {format_mixture(stage.mixture)}")
 dataloader_resume_state_dict = None if not resuming else meta_data["dataloader_state_dict"]
-train_loader = tokenizing_distributed_data_loader_with_state_bos_bestfit(tokenizer, args.device_batch_size, args.max_seq_len, split="train", mixture=mixture, device=device, resume_state_dict=dataloader_resume_state_dict, curriculum_stages=curriculum_stages, microbatches_per_step=total_batch_size // (args.device_batch_size * args.max_seq_len * ddp_world_size))
+train_loader = tokenizing_distributed_data_loader_with_state_bos_bestfit(tokenizer, args.device_batch_size, args.max_seq_len, split="train", mixture=mixture, device=device, resume_state_dict=dataloader_resume_state_dict, curriculum_stages=curriculum_stages, microbatches_per_step=total_batch_size // (args.device_batch_size * args.max_seq_len * ddp_world_size), track_source_packing=args.log_packed_source_tokens)
 build_val_loader = lambda: tokenizing_distributed_data_loader_bos_bestfit(tokenizer, args.device_batch_size, args.max_seq_len, split="val", mixture=mixture, device=device)
 x, y, dataloader_state_dict = next(train_loader) # kick off load of the very first batch of data
 
@@ -556,8 +557,11 @@ while True:
             scaler.scale(loss).backward()
         else:
             loss.backward()
-        if curriculum_stages is None or step != num_iterations - 1 or micro_step != grad_accum_steps - 1:
-            x, y, dataloader_state_dict = next(train_loader) # prefetch next batch; no unused final curriculum batch
+        if args.log_packed_source_tokens:
+            consumed_packed_tokens = dataloader_state_dict["packed_tokens"]
+        final_microbatch = step == num_iterations - 1 and micro_step == grad_accum_steps - 1
+        if not (final_microbatch and (curriculum_stages is not None or args.log_packed_source_tokens)):
+            x, y, dataloader_state_dict = next(train_loader) # avoid counting an unused final tracked batch
     # step the optimizer
     lrm = get_lr_multiplier(step)
     muon_momentum = get_muon_momentum(step)
@@ -607,6 +611,8 @@ while True:
         eta_str = ""
     epoch = " ".join(f"{name}={s['epoch']}" for name, s in dataloader_state_dict["sources"].items())
     print0(f"step {step:05d}/{num_iterations:05d} ({pct_done:.2f}%) | loss: {debiased_smooth_loss:.6f} | lrm: {lrm:.2f} | dt: {dt * 1000:.2f}ms | tok/sec: {tok_per_sec:,} | bf16_mfu: {mfu:.2f} | epoch: {epoch} | total time: {total_training_time/60:.2f}m{eta_str}")
+    if args.log_packed_source_tokens and (step % 100 == 0 or step == num_iterations - 1):
+        print0(f"Packed input tokens by source through step {step + 1}: {consumed_packed_tokens}")
     if step % 100 == 0:
         log_data = {
             "step": step,
@@ -618,6 +624,8 @@ while True:
             "train/tok_per_sec": tok_per_sec,
             "train/mfu": mfu,
             **{f"train/epoch/{name}": s["epoch"] for name, s in dataloader_state_dict["sources"].items()},
+            **({f"train/packed_tokens/{name}": count for name, count in consumed_packed_tokens.items()}
+               if args.log_packed_source_tokens else {}),
         }
         wandb_run.log(log_data)
 
@@ -643,6 +651,8 @@ while True:
 
 # print a few more stats
 print0(f"Peak memory usage: {get_max_memory() / 1024 / 1024:.2f}MiB")
+if args.log_packed_source_tokens:
+    print0(f"Final packed input tokens by source: {dataloader_state_dict['packed_tokens']}")
 print0(f"Total training time: {total_training_time/60:.2f}m")
 print0(f"Training FLOPs of this run: {num_flops_per_token * total_batch_size * num_iterations:.3e} | cumulative incl. parents: {parent_ledger['train_flops'] + num_flops_per_token * total_batch_size * num_iterations:.3e} ({100 * (parent_ledger['train_flops'] + num_flops_per_token * total_batch_size * num_iterations) / TOTAL_BUDGET_FLOPS:.1f}% of budget)")
 if val_bpb is not None:

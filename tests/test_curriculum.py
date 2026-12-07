@@ -70,6 +70,26 @@ class CurriculumTests(unittest.TestCase):
                 device="cpu", buffer_size=4)
             _x, _y, state = next(loader)
         self.assertNotIn("packed_tokens_by_stage", state)
+        self.assertNotIn("packed_tokens", state)
+
+    def test_optional_source_accounting_preserves_default_packing(self):
+        mixture = [("finemath", .3), ("codeparrot", .7)]
+        with patch("nanochat.dataloader._source_batches", fake_source_batches):
+            plain = tokenizing_distributed_data_loader_with_state_bos_bestfit(
+                UnequalLengthTokenizer(), 2, 8, "train", mixture,
+                device="cpu", buffer_size=4)
+            tracked = tokenizing_distributed_data_loader_with_state_bos_bestfit(
+                UnequalLengthTokenizer(), 2, 8, "train", mixture,
+                device="cpu", buffer_size=4, track_source_packing=True)
+            for step in range(5):
+                plain_x, plain_y, plain_state = next(plain)
+                tracked_x, tracked_y, tracked_state = next(tracked)
+                self.assertTrue(torch.equal(plain_x, tracked_x))
+                self.assertTrue(torch.equal(plain_y, tracked_y))
+                self.assertEqual(plain_state["tokens"], tracked_state["tokens"])
+                self.assertEqual(sum(tracked_state["packed_tokens"].values()), (step + 1) * 2 * 8)
+            self.assertGreater(sum(tracked_state["tokens"].values()),
+                               sum(tracked_state["packed_tokens"].values()))
 
     def test_packed_feedback_handles_unequal_document_lengths(self):
         stages = [MixtureStage(100, (("finemath", .5), ("codeparrot", .5))),

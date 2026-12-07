@@ -69,7 +69,8 @@ def tokenizing_distributed_data_loader_with_state_bos_bestfit(
     tokenizer, B, T, split, mixture,
     tokenizer_threads=4, tokenizer_batch_size=128,
     device="cuda", resume_state_dict=None,
-    buffer_size=1000, curriculum_stages=None, microbatches_per_step=1
+    buffer_size=1000, curriculum_stages=None, microbatches_per_step=1,
+    track_source_packing=False
 ):
     """
     BOS-aligned dataloader with Best-Fit Cropping over a mixture of sources.
@@ -101,6 +102,11 @@ def tokenizing_distributed_data_loader_with_state_bos_bestfit(
     bos_token = tokenizer.get_bos_token_id()
     doc_buffer = []
     curriculum = curriculum_stages is not None
+    tag_docs = curriculum or track_source_packing
+    if track_source_packing:
+        packed_tokens = {name: 0 for name, _ in mixture}
+        if resume_state_dict is not None:
+            packed_tokens.update(resume_state_dict.get("packed_tokens", {}))
     if curriculum:
         assert split == "train" and microbatches_per_step > 0
         assert {name for name, _ in mixture} == {name for name, _ in curriculum_stages[0].mixture}
@@ -127,7 +133,7 @@ def tokenizing_distributed_data_loader_with_state_bos_bestfit(
         doc_batch, source_states[name] = next(iterators[name])
         token_lists = tokenizer.encode(doc_batch, prepend=bos_token, num_threads=tokenizer_threads)
         for tokens in token_lists:
-            doc_buffer.append((tokens, name) if curriculum else tokens)
+            doc_buffer.append((tokens, name) if tag_docs else tokens)
             source_tokens[name] += len(tokens)
             if curriculum:
                 buffered_tokens[name] += len(tokens)
@@ -162,7 +168,7 @@ def tokenizing_distributed_data_loader_with_state_bos_bestfit(
                 best_idx = -1
                 best_len = 0
                 for i, item in enumerate(doc_buffer):
-                    doc = item[0] if curriculum else item
+                    doc = item[0] if tag_docs else item
                     doc_len = len(doc)
                     if doc_len <= remaining and doc_len > best_len:
                         best_idx = i
@@ -170,24 +176,28 @@ def tokenizing_distributed_data_loader_with_state_bos_bestfit(
 
                 if best_idx >= 0:
                     item = doc_buffer.pop(best_idx)
-                    doc, name = item if curriculum else (item, None)
+                    doc, name = item if tag_docs else (item, None)
                     doc_len = len(doc)
                     if curriculum:
                         buffered_tokens[name] -= doc_len
                     row_buffer[row_idx, pos:pos + doc_len] = torch.tensor(doc, dtype=torch.long)
                     if curriculum:
                         packed_by_stage[active_stage][name] += max(0, min(doc_len, T - pos))
+                    if track_source_packing:
+                        packed_tokens[name] += max(0, min(doc_len, T - pos))
                     pos += doc_len
                 else:
                     # No doc fits - crop shortest in buffer to fill remaining and minimize waste
-                    shortest_idx = min(range(len(doc_buffer)), key=lambda i: len(doc_buffer[i][0] if curriculum else doc_buffer[i]))
+                    shortest_idx = min(range(len(doc_buffer)), key=lambda i: len(doc_buffer[i][0] if tag_docs else doc_buffer[i]))
                     item = doc_buffer.pop(shortest_idx)
-                    doc, name = item if curriculum else (item, None)
+                    doc, name = item if tag_docs else (item, None)
                     if curriculum:
                         buffered_tokens[name] -= len(doc)
                     row_buffer[row_idx, pos:pos + remaining] = torch.tensor(doc[:remaining], dtype=torch.long)
                     if curriculum:
                         packed_by_stage[active_stage][name] += max(0, min(remaining, T - pos))
+                    if track_source_packing:
+                        packed_tokens[name] += max(0, min(remaining, T - pos))
                     pos += remaining
 
         # Copy to pinned CPU buffer, then single HtoD transfer
@@ -198,6 +208,8 @@ def tokenizing_distributed_data_loader_with_state_bos_bestfit(
             "sources": {name: dict(s) for name, s in source_states.items()},
             "tokens": dict(source_tokens),
         }
+        if track_source_packing:
+            state_dict["packed_tokens"] = dict(packed_tokens)
         if curriculum:
             emitted_batches += 1
             state_dict["packed_tokens_by_stage"] = [dict(counts) for counts in packed_by_stage]

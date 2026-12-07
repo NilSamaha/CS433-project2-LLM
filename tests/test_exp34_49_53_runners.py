@@ -26,6 +26,8 @@ RL_RUNNERS = {
     55: ("exp55_exp52_code_rl_5m.sh", "rl", "d12_exp52_exp46_math_rl_5m", 0, 5_000_000),
     56: ("exp56_exp52_math_rl_10m.sh", "rl", "d12_exp52_exp46_math_rl_5m", 10_000_000, 0),
     57: ("exp57_exp46_math_rl_10m.sh", "rl", "d12_exp46_exp40_code_rl_5m", 10_000_000, 0),
+    58: ("exp58_exp48_code_rl_5m.sh", "rl", "d12_exp48_code_heavy_long_rl", 0, 5_000_000),
+    59: ("exp59_exp58_math_rl_5m.sh", "rl", "d12_exp58_exp48_code_rl_5m", 5_000_000, 0),
 }
 
 
@@ -120,18 +122,34 @@ def setup_sft(root, name, *, spool=False):
 def setup_rl(root, exp, *, spool=False):
     name, kind, tag, math_tokens, code_tokens = RL_RUNNERS[exp]
     runner, work, env = setup_shell(root, name, "exp49_53_rl_common.sh", spool=spool)
-    result = json.loads((ROOT / "results" / f"{tag}.json").read_text())
+    if tag == "d12_exp58_exp48_code_rl_5m":
+        # Exp58 has not run: construct an isolated, internally consistent
+        # synthetic official-result fixture for Exp59's parent checks.
+        result = json.loads((ROOT / "results" / "d12_exp48_code_heavy_long_rl.json").read_text())
+        result["model"] = f"rl:{tag}"
+        result["budget"]["rl_flops"] += 5_223_499_812_000_000
+        result["budget"]["total_flops"] += 5_223_499_812_000_000
+    else:
+        result = json.loads((ROOT / "results" / f"{tag}.json").read_text())
     write(work / "results" / f"{tag}.json", result)
     if tag == "d12_exp52_exp46_math_rl_5m":
         write(work / "results" / "d12_exp46_exp40_code_rl_5m.json",
               json.loads((ROOT / "results" / "d12_exp46_exp40_code_rl_5m.json").read_text()))
+    if tag == "d12_exp58_exp48_code_rl_5m":
+        write(work / "results" / "d12_exp48_code_heavy_long_rl.json",
+              json.loads((ROOT / "results" / "d12_exp48_code_heavy_long_rl.json").read_text()))
     checkpoint = root / "nanochat" / ("chatrl_checkpoints" if kind == "rl" else "chatsft_checkpoints") / tag
-    step = 714 if tag == "d12_exp40_exp20_math_rl_30m" else 85 if kind == "sft" else 231 if tag == "d12_exp52_exp46_math_rl_5m" else 220
+    step = (714 if tag == "d12_exp40_exp20_math_rl_30m" else 85 if kind == "sft"
+            else 231 if tag == "d12_exp52_exp46_math_rl_5m"
+            else 240 if tag == "d12_exp48_code_heavy_long_rl"
+            else 250 if tag == "d12_exp58_exp48_code_rl_5m" else 220)
     write(checkpoint / f"model_{step:06d}.pt", "fixture")
     budget = result["budget"]
-    stages = [{"stage": "base_train", "flops": budget["pretrain_flops"]},
+    long_parent = tag in ("d12_exp48_code_heavy_long_rl", "d12_exp58_exp48_code_rl_5m")
+    stages = [{"stage": "base_train", "flops": budget["pretrain_flops"],
+               **({"model_tag": "d12_exp48_code_heavy_long_base", "step": 5040} if long_parent else {})},
               {"stage": "sft", "flops": budget["sft_flops"], "step": 85,
-               "model_tag": "d12_exp20_code_heavy"}]
+               "model_tag": "d12_exp48_code_heavy_long_sft" if long_parent else "d12_exp20_code_heavy"}]
     if kind == "rl":
         if tag in ("d12_exp46_exp40_code_rl_5m", "d12_exp52_exp46_math_rl_5m"):
             first = json.loads((ROOT / "results" / "d12_exp40_exp20_math_rl_30m.json").read_text())
@@ -147,6 +165,19 @@ def setup_rl(root, exp, *, spool=False):
                 stages.append({"stage": "rl", "flops": budget["rl_flops"] - second["budget"]["rl_flops"],
                                "model_tag": tag, "step": step,
                                "parent": "rl:d12_exp46_exp40_code_rl_5m:220"})
+        elif tag == "d12_exp58_exp48_code_rl_5m":
+            first = json.loads((ROOT / "results" / "d12_exp48_code_heavy_long_rl.json").read_text())
+            first_rl = first["budget"]["rl_flops"]
+            stages.append({"stage": "rl", "flops": first_rl,
+                           "model_tag": "d12_exp48_code_heavy_long_rl", "step": 240,
+                           "parent": "sft:d12_exp48_code_heavy_long_sft:85"})
+            stages.append({"stage": "rl", "flops": budget["rl_flops"] - first_rl,
+                           "model_tag": tag, "step": step,
+                           "parent": "rl:d12_exp48_code_heavy_long_rl:240"})
+        elif tag == "d12_exp48_code_heavy_long_rl":
+            stages.append({"stage": "rl", "flops": budget["rl_flops"],
+                           "model_tag": tag, "step": step,
+                           "parent": "sft:d12_exp48_code_heavy_long_sft:85"})
         else:
             stages.append({"stage": "rl", "flops": budget["rl_flops"],
                            "model_tag": tag, "step": step,
@@ -245,7 +276,19 @@ class NewRunnerStartupTests(unittest.TestCase):
                 self.assertIn(f"--code-tokens={code_tokens}", call)
                 if exp in (54, 55, 56):
                     self.assertIn("--model-step=231", call)
+                if exp == 58:
+                    self.assertIn("--model-step=240", call)
+                if exp == 59:
+                    self.assertIn("--model-step=250", call)
                 self.assertNotIn("+", call)
+
+    def test_exp59_waits_for_verified_exp58_result(self):
+        with tempfile.TemporaryDirectory() as temp:
+            runner, work, env = setup_rl(Path(temp), 59, spool=True)
+            (work / "results" / "d12_exp58_exp48_code_rl_5m.json").unlink()
+            result = run(runner, work, env)
+            self.assertIn("Missing required file", result.stderr)
+            self.assertFalse(Path(env["CALL_LOG"]).exists())
 
     def test_exp52_parent_step_must_match_its_evaluation_ledger(self):
         with tempfile.TemporaryDirectory() as temp:

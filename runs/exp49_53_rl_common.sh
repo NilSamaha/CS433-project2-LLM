@@ -1,5 +1,5 @@
 #!/bin/bash
-# Shared continuation path for Exp49–57; each caller sets source_kind,
+# Shared continuation path for Exp49–59; each caller sets source_kind,
 # source_tag, output_tag, math_tokens and code_tokens.
 set -euo pipefail
 [[ -n ${repo_dir:-} && -f "$repo_dir/README.md" && -f "$repo_dir/runs/exp49_53_rl_common.sh" ]] || {
@@ -23,6 +23,8 @@ result_file="results/$output_tag.json"
 required_files=("$parent_result")
 if [[ "$source_tag" == d12_exp52_exp46_math_rl_5m ]]; then
     required_files+=("results/d12_exp46_exp40_code_rl_5m.json")
+elif [[ "$source_tag" == d12_exp58_exp48_code_rl_5m ]]; then
+    required_files+=("results/d12_exp48_code_heavy_long_rl.json")
 fi
 if (( math_tokens > 0 )); then
     required_files+=("$NANOCHAT_BASE_DIR/data/rl/gsm8k/manifest.json")
@@ -95,6 +97,21 @@ elif tag == "d12_exp52_exp46_math_rl_5m":
     ancestor = json.loads(Path("results/d12_exp46_exp40_code_rl_5m.json").read_text(encoding="utf-8"))
     assert math.isclose(sum(stage["flops"] for stage in ledger["stages"][:-1]),
                         ancestor["budget"]["total_flops"], rel_tol=1e-9)
+elif tag == "d12_exp48_code_heavy_long_rl":
+    assert len(rl_stages) == 1
+    assert ledger["stages"][0]["model_tag"] == "d12_exp48_code_heavy_long_base"
+    assert ledger["stages"][0]["step"] == 5040
+    assert ledger["stages"][1]["model_tag"] == "d12_exp48_code_heavy_long_sft"
+    assert ledger["stages"][1]["step"] == 85
+    assert last["parent"] == "sft:d12_exp48_code_heavy_long_sft:85"
+elif tag == "d12_exp58_exp48_code_rl_5m":
+    assert len(rl_stages) == 2
+    assert rl_stages[0]["model_tag"] == "d12_exp48_code_heavy_long_rl"
+    assert rl_stages[0]["parent"] == "sft:d12_exp48_code_heavy_long_sft:85"
+    assert last["parent"] == f"rl:d12_exp48_code_heavy_long_rl:{rl_stages[0]['step']}"
+    ancestor = json.loads(Path("results/d12_exp48_code_heavy_long_rl.json").read_text(encoding="utf-8"))
+    assert math.isclose(sum(stage["flops"] for stage in ledger["stages"][:-1]),
+                        ancestor["budget"]["total_flops"], rel_tol=1e-9)
 assert math.isclose(ledger["train_flops"], budget["total_flops"], rel_tol=1e-9)
 assert math.isclose(sum(stage["flops"] for stage in ledger["stages"] if stage["stage"] == "rl"),
                     budget["rl_flops"], rel_tol=1e-9)
@@ -102,6 +119,7 @@ model = build_model({})
 increment = stage_cost({"stage": "rl", "math_tokens": math_tokens,
                         "code_tokens": code_tokens}, model)[1]
 assert ledger["train_flops"] + increment < 3e18
+assert ledger["train_flops"] + 1.2 * increment < 3e18, "Insufficient RL overshoot headroom"
 print(step)
 PYVERIFY
 )

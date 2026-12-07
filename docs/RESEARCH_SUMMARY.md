@@ -1,6 +1,6 @@
 # CS433 Project 2 research summary
 
-Current evidence: committed full-validation JSON on `main`, `origin/exp04-swiglu`, and `origin/exp12-moe`, plus user-provided Kuma logs and `sacct` excerpts, as catalogued in [the experiment log](EXPERIMENT_LOG.md). Scores are percentages on the official 638-problem `data/val` suite unless labelled diagnostic. These are **observations from individual runs**, not estimates of hidden-test performance or statistically established effects. Exp34A/B/Control, Exp48 and Exp49–57 have committed results; Exp58–61 are prepared but unlaunched. Exp36 remains unimplemented. The project budget is 3e18 cumulative training FLOPs.
+Current evidence: committed full-validation JSON on `main`, `origin/exp04-swiglu`, and `origin/exp12-moe`, plus user-provided Kuma logs and `sacct` excerpts, as catalogued in [the experiment log](EXPERIMENT_LOG.md). Scores are percentages on the official 638-problem `data/val` suite unless labelled diagnostic. These are **observations from individual runs**, not estimates of hidden-test performance or statistically established effects. Exp34A/B/Control and Exp48–59 have committed results; Exp60/61 and Exp68/69 are prepared but unlaunched. Exp67 is omitted because base-to-RL is not officially supported; Exp36 remains unimplemented. The project budget is 3e18 cumulative training FLOPs.
 
 ## Findings by research question
 
@@ -51,7 +51,7 @@ The professor's fixed RL pipeline trains from SFT with group-mean advantages, fi
 
 **100M finding:** Both independently trained lineages show **20M > 50M > 100M** overall validation scores for the tested math-only horizons. At 100M, each achieved **zero correct on both coding subsets** (MBPP easy 0/91, Python math 0/200), while retaining mathematical task performance: Exp30 arithmetic/GSM8K easy **28.5%/22.45%** and Exp31 **36.5%/25.85%**. The result JSONs give mean inference lengths of **398.63** and **220.11** tokens, respectively. The team reports final RL steps **1813/2016**, successful exit codes **0:0**, and evaluation times **56s/39s**. These results are strong evidence **consistent with** catastrophic forgetting or over-specialization of *observed performance*, not proof of erased coding knowledge. Answer formatting and generation changes could also cause validation failures. The horizons are independent runs with different learning-rate schedules; the two parents differ in pretraining duration and mixture. Single runs and validation subsets do not establish statistical significance.
 
-**Research status:** The tested math-only duration search is complete, with 30M best observed in both original-SFT lineages. Exp34A/B/Control and Exp48–57 have completed. Exp48 is the best observed model at **30.7708 (70.4166%)** after 5,040 pretraining steps and 30M math RL. Exp58–61 are prepared but unlaunched; intermediate-checkpoint and generated-answer-format analysis and repeated seeds remain open. Exp36 and 250M/500M math-only RL remain deprioritized. Different parent mixtures and durations preclude a strict Exp05-versus-Exp20 pretraining-duration ablation. Runner tags and cumulative FLOPs are in the [experiment log](EXPERIMENT_LOG.md).
+**Research status:** The tested math-only duration search is complete, with 30M best observed in both original-SFT lineages. Exp34A/B/Control and Exp48–59 have completed. Exp59 is the best observed model at **33.8508 (70.7734%)** after 5,040 pretraining steps, original SFT and 30M math → 5M code → 5M math RL. Exp60/61 and Exp68/69 are prepared but unlaunched; intermediate-checkpoint and generated-answer-format analysis and repeated seeds remain open. Exp36 and 250M/500M math-only RL remain deprioritized. Different parent mixtures and durations preclude a strict Exp05-versus-Exp20 pretraining-duration ablation. Runner tags and cumulative FLOPs are in the [experiment log](EXPERIMENT_LOG.md).
 
 **Exp35 and Exp37–40 completed.** Every run starts independently from the original SFT checkpoint at step 85, uses the fixed RL pipeline, and retains the parent's ledger. Planned totals combine that ledger with `scripts.plan_budget.stage_cost`; runtime ranges extrapolate observed math and mixed RL jobs and exclude queueing.
 
@@ -101,7 +101,11 @@ Exp48 uses the original Exp20 mixture and tokenizer without new data preparation
 
 **Exp54–57 completed.** Exp54/55 add **2.5M/5M code RL** independently to final Exp52; Exp56 adds **10M math RL** to final Exp52; Exp57 adds **10M math RL** to final Exp46. They test whether another short stage improves retention or overall score while preserving the full inherited ledger. Planner totals are **1.102758e18, 1.105370e18, 1.110593e18 and 1.105084e18 FLOPs**, each below 3e18. The requested Exp56/57 token-matched comparison has an arithmetic conflict: Exp52 already has **35M math + 5M code**, so Exp56 totals **45M math + 5M code** whereas Exp57 totals **40M math + 5M code**. The runners implement the specified parents and added tokens; those two runs cannot isolate stage boundaries. Official greedy results were **28.6762 (36.7625%)**, **25.9261 (36.8503%)**, **14.2313 (37.0140%)** and **20.3359 (36.8498%)** for Exp54–57, respectively. None improved Exp52. The longer 10M math stages markedly reduced score, consistent with behavioral over-specialization or formatting changes, without proving a mechanism. Runtime forecasts, paths and safeguards are in the [experiment log](EXPERIMENT_LOG.md).
 
-**Exp58–61 prepared:** Exp58 continues final Exp48 with 5M code RL; Exp59 continues final Exp58 with 5M math RL under an `afterok` dependency and checks its actual checkpoint/result on execution. Exp60 and Exp61 independently train the Exp48 recipe from scratch for 6,300 and 7,000 pretraining steps, then original SFT and separate 30M math → 5M code → 5M math RL stages. Each stage has distinct checkpoint and official greedy result files. Official planner final estimates are **2.632318e18 (87.7439%)** and **2.916323e18 (97.2108%)** for Exp60/61; observed-RL-cost floors plus 20% RL margin give **2.643390e18** and **2.927395e18**, below 3e18. Exp61 has only about **7.26e16 FLOPs** guarded headroom. Stage guards inspect actual inherited ledgers and remaining stages before proceeding. These are unlaunched hypotheses, not results; estimated wall times are ~7–8h and ~8–9h. Details are in the [experiment log](EXPERIMENT_LOG.md).
+**Exp58/59 completed; Exp60/61 prepared:** Exp58 continued final Exp48 with 5M code RL and scored **32.5252 at 70.5900%**. Exp59 continued final Exp58 with 5M math RL and scored **33.8508 at 70.7734%**, the new best. Their committed JSONs confirm inherited ledgers and the full official greedy suite. Exp60 and Exp61 independently train the Exp48 recipe from scratch for 6,300 and 7,000 pretraining steps, then original SFT and separate 30M math → 5M code → 5M math RL stages. Each stage has distinct checkpoint and official greedy result files. Official planner final estimates are **2.632318e18 (87.7439%)** and **2.916323e18 (97.2108%)** for Exp60/61; observed-RL-cost floors plus 20% RL margin give **2.643390e18** and **2.927395e18**, below 3e18. Exp61 has only about **7.26e16 FLOPs** guarded headroom. Stage guards inspect actual inherited ledgers and remaining stages before proceeding. Exp60/61 are unlaunched hypotheses, not results; estimated wall times are ~7–8h and ~8–9h. Details are in the [experiment log](EXPERIMENT_LOG.md).
+
+### SFT duration after Exp48 base (Exp67 omitted; Exp68/69 prepared)
+
+The fixed RL script documents `--source` as **`sft|rl`**, so Exp67's proposed direct base-to-RL path is not officially supported and has no runner. Exp68 and Exp69 each start independently from `base:d12_exp48_code_heavy_long_base:5040`, use the original SFT mixture, optimizer and tokenizer for **25** or **50** steps, then run the same separate 30M math → 5M code → 5M math RL stages as Exp59. Both save official greedy results after SFT and every RL stage. The hypothesis is that a shorter SFT horizon might improve retention, but it might also leave insufficient chat/tool-format learning for RL. Exp59 (85 steps, **33.8508**) is the reference. Unlike evaluating intermediate Exp48 SFT checkpoints, each shorter run has its **own learning-rate warmdown horizon**, optimizer state and downstream RL trajectory; shorter data prefixes may also change family exposure. These single runs will not isolate example exposure or be exactly FLOP matched. Official planner totals are **2.096766e18 (69.8922%)** for Exp68 and **2.106909e18 (70.2303%)** for Exp69. The 20%-RL-margin guards give **2.107657e18** and **2.117800e18**, below 3e18. See [the experiment log](EXPERIMENT_LOG.md) for runner names, lineage safeguards and controls. No scores exist yet.
 
 ### Inference diagnostics and official restrictions
 
@@ -131,75 +135,77 @@ Full official validation scores, descending. Exp18F checkpoints are excluded bec
 
 | Rank | Model | Score | Budget % | Evidence |
 | ---: | --- | ---: | ---: | --- |
-| 1 | Exp48 5,040-step 0/30/70 + 30M math RL | **30.7708** | 70.4166 | `main` |
-| 2 | Exp52 Exp46 + 5M math RL | 28.7561 | 36.6715 | `main` |
-| 3 | Exp54 Exp52 + 2.5M code RL | 28.6762 | 36.7625 | `main` |
-| 4 | Exp46 Exp40 + 5M code RL | 27.9757 | 36.4879 | `main` |
-| 5 | Exp50 Exp40 + 10M code RL | 26.6557 | 36.6673 | `main` |
-| 6 | Exp49 Exp40 + 2.5M code RL | 26.3201 | 36.3983 | `main` |
-| 7 | Exp43 30M math RL from Exp05 | 25.9916 | 70.3800 | `main` |
-| 8 | Exp55 Exp52 + 5M code RL | 25.9261 | 36.8503 | `main` |
-| 9 | Exp47 Exp43 + 5M code RL | 25.4815 | 70.5565 | `main` |
-| 10 | Exp40 30M math RL from Exp20 | 24.8055 | 36.3091 | `main` |
-| 11 | Exp45 Exp20 mixed 25M math + 5M code RL | 23.9408 | 36.3101 | `main` |
-| 12 | Exp41 25M math RL from Exp20 | 23.5366 | 36.1277 | `main` |
-| 13 | Exp42 35M math RL from Exp20 | 23.3259 | 36.4855 | `main` |
-| 14 | Exp23A math RL from Exp05 | 23.2800 | 70.0200 | `main` |
-| 15 | Exp53 Exp20 mixed 30M math + 5M code RL | 23.1762 | 36.5000 | `main` |
-| 16 | Exp29 math RL from Exp20 | 22.8709 | 35.9442 | `main` |
-| 17 | Exp23C mixed math/code RL from Exp05 | 21.8700 | 70.0200 | `main` |
-| 18 | Exp38 25M math + 25M code RL from Exp05 | 21.8507 | 71.1170 | `main` |
-| 19 | Exp33 50M math RL from Exp05 | 21.5221 | 71.1627 | `main` |
-| 20 | Exp44 Exp20 mixed 20M math + 10M code RL | 20.5905 | 36.3064 | `main` |
-| 21 | Exp57 Exp46 + 10M math RL | 20.3359 | 36.8498 | `main` |
-| 22 | Exp35 20M math RL from Exp21 | 19.5716 | 70.0403 | `main` |
-| 23 | Exp39 10M math RL from Exp20 | 18.3912 | 35.5898 | `main` |
-| 24 | Exp34Control + 30M math RL | 17.8563 | 36.3190 | `main` |
-| 25 | Exp23B code RL from Exp05 | 17.7100 | 70.0200 | `main` |
-| 26 | Exp21 0/50/50, 5,040-step pretraining + original SFT | 17.6035 | 69.3107 | `main` |
-| 27 | Exp48 5,040-step 0/30/70 + original SFT | 17.5585 | 69.3107 | `main` |
-| 28 | Exp32 50M math RL from Exp20 | 17.1760 | 36.9963 | `main` |
-| 29 | Exp31 100M math RL from Exp05 | 15.5876 | 72.9309 | `main` |
-| 30 | Exp05 dense d12, 40/30/30, 5,040 steps | 15.3000 | 69.3100 | `main` |
-| 31 | Exp37 25M math + 25M code RL from Exp20 | 14.8155 | 36.9320 | `main` |
-| 32 | Exp18A second original SFT pass | 14.4900 | 70.4600 | `main` |
-| 33 | Exp56 Exp52 + 10M math RL | 14.2313 | 37.0140 | `main` |
-| 34 | Exp22 20/40/40, 5,040-step pretraining + original SFT | 14.0351 | 69.3107 | `main` |
-| 35 | Exp34Control sampler SFT | 13.1951 | 35.2301 | `main` |
-| 36 | Exp34B token-balanced SFT | 12.8491 | 35.2301 | `main` |
-| 37 | Exp30 100M math RL from Exp20 | 12.7372 | 38.7705 | `main` |
-| 38 | Exp20 dense d12, 0/30/70, 2,520 steps | 12.4700 | 35.2300 | `main` |
-| 39 | Exp07 dense d14, 40/30/30 | 12.3700 | 69.2800 | `main` |
-| 40 | Exp28 random-order SFT control | 12.2051 | 35.2166 | `main` |
-| 41 | Exp24 progressive domain curriculum | 11.9696 | 35.2301 | `main` |
-| 42 | Exp17 dense d12, 0/50/50, 2,520 steps | 11.9500 | 35.2300 | `main` |
-| 43 | Exp18B math-weighted SFT | 11.8700 | 69.3100 | `main` |
-| 44 | Exp51 Exp40 + 20M code RL | 11.8547 | 37.0055 | `main` |
-| 45 | Exp08 dense d16, 40/30/30 | 11.8500 | 69.3500 | `main` |
-| 46 | Exp25 reverse domain curriculum | 11.7837 | 35.2301 | `main` |
-| 47 | Exp18D Python-math SFT | 11.7400 | 69.3100 | `main` |
-| 48 | Exp15 dense d12, 20/40/40 | 11.7000 | 35.2300 | `main` |
-| 49 | Exp12 four-expert top-1 MoE | 11.5200 | 35.2400 | `origin/exp12-moe` |
-| 50 | Exp34A token-balanced SFT | 11.4856 | 35.2301 | `main` |
-| 51 | Exp13 eight-expert top-1 MoE | 11.1600 | 35.2400 | `origin/exp12-moe` |
-| 52 | Exp06 dense d14, FineWeb only | 11.1500 | 69.2800 | `main` |
-| 53 | Exp09 dense d12, 40/30/30 short | 10.6800 | 35.2300 | `main` |
-| 54 | Exp16 dense d12, 20/60/20 | 9.9700 | 35.2300 | `main` |
-| 55 | Exp18C no SmolTalk SFT | 9.8800 | 68.4500 | `main` |
-| 56 | Exp18E Python-heavy SFT | 9.1600 | 69.3100 | `main` |
-| 57 | Exp27 hard-to-easy SFT | 9.1107 | 35.2166 | `main` |
-| 58 | Exp11 dense d10, 40/30/30 short | 9.0800 | 30.5000 | `main` |
-| 59 | Exp26 easy-to-hard SFT | 8.2633 | 35.2166 | `main` |
-| 60 | Exp14 four-expert top-2 MoE | 8.0300 | 35.2400 | `origin/exp12-moe` |
-| 61 | Exp01 dense d12, FineWeb long | 7.5400 | 69.3100 | `main` |
-| 62 | Exp04 SwiGLU d12, FineWeb long | 7.1100 | 69.3100 | `origin/exp04-swiglu` |
-| 63 | Exp02 dense d24/512, FineWeb | 6.3200 | 69.3200 | `main` |
-| 64 | Exp03 dense d8/1024, FineWeb | 6.0700 | 69.3000 | `main` |
-| 65 | Exp34A + 30M math RL | 6.0204 | 36.2275 | `main` |
-| 66 | Dense d12 baseline, FineWeb short | 6.0100 | 35.2300 | `main` |
-| 67 | Exp34B + 30M math RL | 4.0451 | 36.2285 | `main` |
+| 1 | Exp59 Exp58 + 5M math RL | **33.8508** | 70.7734 | `main` |
+| 2 | Exp58 Exp48 + 5M code RL | 32.5252 | 70.5900 | `main` |
+| 3 | Exp48 5,040-step 0/30/70 + 30M math RL | 30.7708 | 70.4166 | `main` |
+| 4 | Exp52 Exp46 + 5M math RL | 28.7561 | 36.6715 | `main` |
+| 5 | Exp54 Exp52 + 2.5M code RL | 28.6762 | 36.7625 | `main` |
+| 6 | Exp46 Exp40 + 5M code RL | 27.9757 | 36.4879 | `main` |
+| 7 | Exp50 Exp40 + 10M code RL | 26.6557 | 36.6673 | `main` |
+| 8 | Exp49 Exp40 + 2.5M code RL | 26.3201 | 36.3983 | `main` |
+| 9 | Exp43 30M math RL from Exp05 | 25.9916 | 70.3800 | `main` |
+| 10 | Exp55 Exp52 + 5M code RL | 25.9261 | 36.8503 | `main` |
+| 11 | Exp47 Exp43 + 5M code RL | 25.4815 | 70.5565 | `main` |
+| 12 | Exp40 30M math RL from Exp20 | 24.8055 | 36.3091 | `main` |
+| 13 | Exp45 Exp20 mixed 25M math + 5M code RL | 23.9408 | 36.3101 | `main` |
+| 14 | Exp41 25M math RL from Exp20 | 23.5366 | 36.1277 | `main` |
+| 15 | Exp42 35M math RL from Exp20 | 23.3259 | 36.4855 | `main` |
+| 16 | Exp23A math RL from Exp05 | 23.2800 | 70.0200 | `main` |
+| 17 | Exp53 Exp20 mixed 30M math + 5M code RL | 23.1762 | 36.5000 | `main` |
+| 18 | Exp29 math RL from Exp20 | 22.8709 | 35.9442 | `main` |
+| 19 | Exp23C mixed math/code RL from Exp05 | 21.8700 | 70.0200 | `main` |
+| 20 | Exp38 25M math + 25M code RL from Exp05 | 21.8507 | 71.1170 | `main` |
+| 21 | Exp33 50M math RL from Exp05 | 21.5221 | 71.1627 | `main` |
+| 22 | Exp44 Exp20 mixed 20M math + 10M code RL | 20.5905 | 36.3064 | `main` |
+| 23 | Exp57 Exp46 + 10M math RL | 20.3359 | 36.8498 | `main` |
+| 24 | Exp35 20M math RL from Exp21 | 19.5716 | 70.0403 | `main` |
+| 25 | Exp39 10M math RL from Exp20 | 18.3912 | 35.5898 | `main` |
+| 26 | Exp34Control + 30M math RL | 17.8563 | 36.3190 | `main` |
+| 27 | Exp23B code RL from Exp05 | 17.7100 | 70.0200 | `main` |
+| 28 | Exp21 0/50/50, 5,040-step pretraining + original SFT | 17.6035 | 69.3107 | `main` |
+| 29 | Exp48 5,040-step 0/30/70 + original SFT | 17.5585 | 69.3107 | `main` |
+| 30 | Exp32 50M math RL from Exp20 | 17.1760 | 36.9963 | `main` |
+| 31 | Exp31 100M math RL from Exp05 | 15.5876 | 72.9309 | `main` |
+| 32 | Exp05 dense d12, 40/30/30, 5,040 steps | 15.3000 | 69.3100 | `main` |
+| 33 | Exp37 25M math + 25M code RL from Exp20 | 14.8155 | 36.9320 | `main` |
+| 34 | Exp18A second original SFT pass | 14.4900 | 70.4600 | `main` |
+| 35 | Exp56 Exp52 + 10M math RL | 14.2313 | 37.0140 | `main` |
+| 36 | Exp22 20/40/40, 5,040-step pretraining + original SFT | 14.0351 | 69.3107 | `main` |
+| 37 | Exp34Control sampler SFT | 13.1951 | 35.2301 | `main` |
+| 38 | Exp34B token-balanced SFT | 12.8491 | 35.2301 | `main` |
+| 39 | Exp30 100M math RL from Exp20 | 12.7372 | 38.7705 | `main` |
+| 40 | Exp20 dense d12, 0/30/70, 2,520 steps | 12.4700 | 35.2300 | `main` |
+| 41 | Exp07 dense d14, 40/30/30 | 12.3700 | 69.2800 | `main` |
+| 42 | Exp28 random-order SFT control | 12.2051 | 35.2166 | `main` |
+| 43 | Exp24 progressive domain curriculum | 11.9696 | 35.2301 | `main` |
+| 44 | Exp17 dense d12, 0/50/50, 2,520 steps | 11.9500 | 35.2300 | `main` |
+| 45 | Exp18B math-weighted SFT | 11.8700 | 69.3100 | `main` |
+| 46 | Exp51 Exp40 + 20M code RL | 11.8547 | 37.0055 | `main` |
+| 47 | Exp08 dense d16, 40/30/30 | 11.8500 | 69.3500 | `main` |
+| 48 | Exp25 reverse domain curriculum | 11.7837 | 35.2301 | `main` |
+| 49 | Exp18D Python-math SFT | 11.7400 | 69.3100 | `main` |
+| 50 | Exp15 dense d12, 20/40/40 | 11.7000 | 35.2300 | `main` |
+| 51 | Exp12 four-expert top-1 MoE | 11.5200 | 35.2400 | `origin/exp12-moe` |
+| 52 | Exp34A token-balanced SFT | 11.4856 | 35.2301 | `main` |
+| 53 | Exp13 eight-expert top-1 MoE | 11.1600 | 35.2400 | `origin/exp12-moe` |
+| 54 | Exp06 dense d14, FineWeb only | 11.1500 | 69.2800 | `main` |
+| 55 | Exp09 dense d12, 40/30/30 short | 10.6800 | 35.2300 | `main` |
+| 56 | Exp16 dense d12, 20/60/20 | 9.9700 | 35.2300 | `main` |
+| 57 | Exp18C no SmolTalk SFT | 9.8800 | 68.4500 | `main` |
+| 58 | Exp18E Python-heavy SFT | 9.1600 | 69.3100 | `main` |
+| 59 | Exp27 hard-to-easy SFT | 9.1107 | 35.2166 | `main` |
+| 60 | Exp11 dense d10, 40/30/30 short | 9.0800 | 30.5000 | `main` |
+| 61 | Exp26 easy-to-hard SFT | 8.2633 | 35.2166 | `main` |
+| 62 | Exp14 four-expert top-2 MoE | 8.0300 | 35.2400 | `origin/exp12-moe` |
+| 63 | Exp01 dense d12, FineWeb long | 7.5400 | 69.3100 | `main` |
+| 64 | Exp04 SwiGLU d12, FineWeb long | 7.1100 | 69.3100 | `origin/exp04-swiglu` |
+| 65 | Exp02 dense d24/512, FineWeb | 6.3200 | 69.3200 | `main` |
+| 66 | Exp03 dense d8/1024, FineWeb | 6.0700 | 69.3000 | `main` |
+| 67 | Exp34A + 30M math RL | 6.0204 | 36.2275 | `main` |
+| 68 | Dense d12 baseline, FineWeb short | 6.0100 | 35.2300 | `main` |
+| 69 | Exp34B + 30M math RL | 4.0451 | 36.2285 | `main` |
 
-The **best confirmed overall configuration** is `rl:d12_exp48_code_heavy_long_rl`: dense d12/768, 0/30/70 FineWeb/FineMath/CodeParrot pretraining for 5,040 steps, original SFT and **30M math RL**. It scored **30.7708** at **2.112496595939801e18 FLOPs (70.4166%)** on official greedy validation. Exp52 remains the strongest lower-compute model at **28.7561 (36.6715%)**; Exp40 is the matched short-pretraining 30M math-RL reference at **24.8055 (36.3091%)**. Exp21 remains the strongest observed SFT-only starting model at 17.6035, but its 20M RL run Exp35 scored 19.5716.
+The **best confirmed overall configuration** is `rl:d12_exp59_exp58_math_rl_5m`: dense d12/768, 0/30/70 FineWeb/FineMath/CodeParrot pretraining for 5,040 steps, original 85-step SFT, and separate **30M math → 5M code → 5M math RL** stages. It scored **33.8508** at **2.1232014619341202e18 FLOPs (70.7734%)** on official greedy validation. Exp52 remains the strongest lower-compute model at **28.7561 (36.6715%)**; Exp48 is the direct 30M math-RL parent at **30.7708 (70.4166%)**. Exp21 remains the strongest observed SFT-only starting model at 17.6035, but its 20M RL run Exp35 scored 19.5716.
 
 ## Next research direction: where to spend training compute
 

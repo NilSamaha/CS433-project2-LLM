@@ -1,0 +1,414 @@
+{
+  "candidate_thresholds": {
+    "all": "64-8192 fixed-tokenizer tokens including BOS; <=30% lines shared by >=max(3,1% sample documents)",
+    "codeparrot": "Python ast.parse succeeds and function or docstring or comment present; parse skipped above 100k characters",
+    "finemath": ">=2 math-symbol cues and worked-solution or explanatory cue",
+    "instruction_enrichment": "within-source exercise/solution or Q&A cues; no rewriting; evaluate 5% source-token pool before use"
+  },
+  "decision_rule": "Defer dataset creation until retained-volume intervals and source repetitions are reviewed; flag a candidate if estimated 5040-step filtered CodeParrot passes exceed 6 or FineMath passes exceed 3, then relax thresholds. A zero-filter sampler control is needed if changing sampling/packing.",
+  "estimated_repetition": {
+    "2520": {
+      "codeparrot": {
+        "filtered_passes": {
+          "from_volume_95_interval": [
+            2.54450640877906,
+            2.9958157689266796
+          ],
+          "point": 2.745967093675
+        },
+        "instruction_pool_passes_for_5pct_source_tokens": {
+          "from_volume_95_interval": [
+            0.6004470260705997,
+            0.7583106679096859
+          ],
+          "point": 0.6734450538689616
+        },
+        "target_training_slots": 924844032,
+        "unfiltered_passes": {
+          "from_volume_95_interval": [
+            0.936277027821355,
+            0.9766232829504718
+          ],
+          "point": 0.9598497454994155
+        }
+      },
+      "finemath": {
+        "filtered_passes": {
+          "from_volume_95_interval": [
+            0.7366435309456482,
+            0.8424542748915167
+          ],
+          "point": 0.7877802108041044
+        },
+        "instruction_pool_passes_for_5pct_source_tokens": {
+          "from_volume_95_interval": [
+            0.07628994697513797,
+            0.09293577254486665
+          ],
+          "point": 0.08356584577489039
+        },
+        "target_training_slots": 396361728,
+        "unfiltered_passes": {
+          "from_volume_95_interval": [
+            0.44793067508106654,
+            0.47084011869181897
+          ],
+          "point": 0.4593724005040353
+        }
+      }
+    },
+    "5040": {
+      "codeparrot": {
+        "filtered_passes": {
+          "from_volume_95_interval": [
+            5.08901281755812,
+            5.991631537853359
+          ],
+          "point": 5.49193418735
+        },
+        "instruction_pool_passes_for_5pct_source_tokens": {
+          "from_volume_95_interval": [
+            1.2008940521411995,
+            1.5166213358193719
+          ],
+          "point": 1.3468901077379232
+        },
+        "target_training_slots": 1849688064,
+        "unfiltered_passes": {
+          "from_volume_95_interval": [
+            1.87255405564271,
+            1.9532465659009437
+          ],
+          "point": 1.919699490998831
+        }
+      },
+      "finemath": {
+        "filtered_passes": {
+          "from_volume_95_interval": [
+            1.4732870618912963,
+            1.6849085497830334
+          ],
+          "point": 1.5755604216082089
+        },
+        "instruction_pool_passes_for_5pct_source_tokens": {
+          "from_volume_95_interval": [
+            0.15257989395027594,
+            0.1858715450897333
+          ],
+          "point": 0.16713169154978078
+        },
+        "target_training_slots": 792723456,
+        "unfiltered_passes": {
+          "from_volume_95_interval": [
+            0.8958613501621331,
+            0.9416802373836379
+          ],
+          "point": 0.9187448010080707
+        }
+      }
+    }
+  },
+  "experiments": {
+    "Exp70": "quality-filtered CodeParrot; FineMath unchanged; 30/70 token targets",
+    "Exp71": "quality-filtered FineMath; CodeParrot unchanged; 30/70 token targets",
+    "Exp72": "both sources quality-filtered; 30/70 token targets"
+  },
+  "methodology": {
+    "duplicate_scope": "manifest counts report exact duplicates removed during standard preparation; new exact/near collision rates are within sampled train rows only and cannot estimate full-corpus prevalence",
+    "python_version": "3.10.21",
+    "raw_documents_saved": false,
+    "repetition": "target source training slots divided by estimated available source tokens; idealized before best-fit packing losses, source overshoot and actual epoch behavior",
+    "seed": 433,
+    "selection_heuristics": "provisional text-only proxies; no training or filtering performed",
+    "sources": [
+      "finemath",
+      "codeparrot"
+    ],
+    "split": "train_only",
+    "token_lengths": "fixed tokenizer.encode(text, prepend='<|bos|>')",
+    "token_volume": "exact manifest train_chars times sampled token/character ratio; 300 paired-row bootstrap resamples",
+    "uncertainty": "95% bootstrap intervals reflect row-sampling variability only; not filter validity, near-duplicate recall or packing losses",
+    "uniform_row_sample_without_replacement": 4096,
+    "validation_test_data_used": false
+  },
+  "sources": {
+    "codeparrot": {
+      "estimated_token_volume": {
+        "all": {
+          "bootstrap_95_high": 987788875,
+          "bootstrap_95_low": 946981347,
+          "estimate": 963530007
+        },
+        "conservative_keep": {
+          "bootstrap_95_high": 363466969,
+          "bootstrap_95_low": 308711918,
+          "estimate": 336800843
+        },
+        "instruction_like": {
+          "bootstrap_95_high": 252553546,
+          "bootstrap_95_low": 199462441,
+          "estimate": 228075751
+        },
+        "keep_and_instruction_like": {
+          "bootstrap_95_high": 77012958,
+          "bootstrap_95_low": 60980550,
+          "estimate": 68665144
+        }
+      },
+      "lengths": {
+        "characters": {
+          "0": 961,
+          "10": 1458,
+          "100": 699220,
+          "25": 2250,
+          "50": 4520,
+          "75": 9690,
+          "90": 21452,
+          "99": 75087
+        },
+        "tokens_including_bos": {
+          "0": 307,
+          "10": 631,
+          "100": 544625,
+          "25": 993,
+          "50": 2113,
+          "75": 4614,
+          "90": 10339,
+          "99": 38091
+        }
+      },
+      "provenance": {
+        "manifest_fingerprint": "22f719bf4f29a0a958f22345d932714720bfa545559d970f3c5ac4220df5fa3d",
+        "manifest_sha256": "7b6647ed99e0dd59bbab10759a9fc58caf1044c1f6ca3ff3e894de234ed72697",
+        "manifest_train_outputs": [
+          {
+            "bytes": 703013359,
+            "content_sha256": "3d82f6ae64d4c91070f038e1e772d44ef623a3c3921f03b8255df9c84a131f9c",
+            "file": "train/part_00000.parquet"
+          }
+        ],
+        "manifest_train_rows": 191265,
+        "pipeline_counts": {
+          "contaminated": 0,
+          "duplicates": 1485,
+          "empty": 0,
+          "filtered": 0,
+          "raw": 194750,
+          "train": 191265,
+          "val": 2000
+        },
+        "train_chars": 1969951548
+      },
+      "quality_metadata": "Prepared parquet stores text only; no per-document source quality scores",
+      "sample_boilerplate": {
+        "common_lines": 64,
+        "documents_over_30pct_common_lines": 233
+      },
+      "sample_candidate_keep_rate": {
+        "binomial_95_high": 0.7048858492439088,
+        "binomial_95_low": 0.6765923034730156,
+        "rate": 0.69091796875
+      },
+      "sample_duplicates": {
+        "near_candidate_pairs_tested": 577788,
+        "near_method": "first 4096 chars/1024 words; 5-word shingles, 64-bit SimHash, nine bands (candidate recall for Hamming <=8), Hamming <=8, Jaccard >=0.85; sample-only lower bound",
+        "near_sample_documents_with_match": 35,
+        "near_within_sample_rate": 0.008544921875,
+        "normalized_exact_sample_documents_with_match": 2,
+        "normalized_exact_within_sample_rate": 0.00048828125,
+        "raw_exact_sample_documents_with_match": 0,
+        "raw_exact_within_sample_rate": 0.0
+      },
+      "sample_feature_rates": {
+        "exercise_solution_cue": {
+          "binomial_95_high": 0.19874450586273693,
+          "binomial_95_low": 0.17488983161996,
+          "rate": 0.1865234375
+        },
+        "has_comment": {
+          "binomial_95_high": 0.918300491897641,
+          "binomial_95_low": 0.9007555418769322,
+          "rate": 0.909912109375
+        },
+        "has_docstring": {
+          "binomial_95_high": 0.5345629809519509,
+          "binomial_95_low": 0.5039750932995032,
+          "rate": 0.519287109375
+        },
+        "has_explanation": {
+          "binomial_95_high": 0.3108048154979546,
+          "binomial_95_low": 0.2828380218253216,
+          "rate": 0.296630859375
+        },
+        "has_function": {
+          "binomial_95_high": 0.7649392514683396,
+          "binomial_95_low": 0.7384948324240722,
+          "rate": 0.751953125
+        },
+        "syntax_skipped_long": {
+          "binomial_95_high": 0.008412272106978808,
+          "binomial_95_low": 0.003744685371573535,
+          "rate": 0.005615234375
+        },
+        "syntax_valid": {
+          "binomial_95_high": 0.8630672140759096,
+          "binomial_95_low": 0.8413502443937054,
+          "rate": 0.8525390625
+        }
+      },
+      "sample_instruction_like_rate": {
+        "binomial_95_high": 0.1614137952950061,
+        "binomial_95_low": 0.13953480720710032,
+        "rate": 0.150146484375
+      },
+      "scan": {
+        "parquet_schemas": [
+          "text: string"
+        ],
+        "row_groups": 187,
+        "sample_index_sha256": "5d763a528b4b18177465b6278c852f81fe32b84fa915cee4d4aec95e7ee01822",
+        "sampled_rows": 4096,
+        "shards": 1,
+        "train_rows": 191265
+      }
+    },
+    "finemath": {
+      "estimated_token_volume": {
+        "all": {
+          "bootstrap_95_high": 884872928,
+          "bootstrap_95_low": 841818087,
+          "estimate": 862833134
+        },
+        "conservative_keep": {
+          "bootstrap_95_high": 538064493,
+          "bootstrap_95_low": 470484559,
+          "estimate": 503137452
+        },
+        "instruction_like": {
+          "bootstrap_95_high": 417631268,
+          "bootstrap_95_low": 345490413,
+          "estimate": 378098729
+        },
+        "keep_and_instruction_like": {
+          "bootstrap_95_high": 259773236,
+          "bootstrap_95_low": 213244974,
+          "estimate": 237155338
+        }
+      },
+      "lengths": {
+        "characters": {
+          "0": 124,
+          "10": 815,
+          "100": 439351,
+          "25": 1723,
+          "50": 2911,
+          "75": 5256,
+          "90": 9649,
+          "99": 37099
+        },
+        "tokens_including_bos": {
+          "0": 59,
+          "10": 331,
+          "100": 125130,
+          "25": 571,
+          "50": 938,
+          "75": 1687,
+          "90": 3106,
+          "99": 11753
+        }
+      },
+      "provenance": {
+        "manifest_fingerprint": "2cd302154afc1b83ad264cef2eab58b323314c8a9f0c9dc3f139d2a213fbd0f1",
+        "manifest_sha256": "3eac2c577a4b6b03001fc90241b0176a667363f31baf2c3bd39e2b7bdf641bab",
+        "manifest_train_outputs": [
+          {
+            "bytes": 518507496,
+            "content_sha256": "be1d38c2bc55df48960eebd7ea57f121d96b6f27b5bed571f9859d4d5ae94536",
+            "file": "train/part_00000.parquet"
+          },
+          {
+            "bytes": 516241133,
+            "content_sha256": "4337e63e0bd50fb73d03ef857a73c384d9b80e48234505a43193f87685533e47",
+            "file": "train/part_00001.parquet"
+          },
+          {
+            "bytes": 310721517,
+            "content_sha256": "383d784e32462fa887f7f04272a62309076153865516eb4609cddfc2d6bab93c",
+            "file": "train/part_00002.parquet"
+          }
+        ],
+        "manifest_train_rows": 521398,
+        "pipeline_counts": {
+          "contaminated": 2,
+          "duplicates": 0,
+          "empty": 0,
+          "filtered": 0,
+          "raw": 523400,
+          "train": 521398,
+          "val": 2000
+        },
+        "train_chars": 2616340842
+      },
+      "quality_metadata": "Prepared parquet stores text only; no per-document source quality scores",
+      "sample_boilerplate": {
+        "common_lines": 7,
+        "documents_over_30pct_common_lines": 36
+      },
+      "sample_candidate_keep_rate": {
+        "binomial_95_high": 0.6646054111931146,
+        "binomial_95_low": 0.6354061794985844,
+        "rate": 0.650146484375
+      },
+      "sample_duplicates": {
+        "near_candidate_pairs_tested": 542687,
+        "near_method": "first 4096 chars/1024 words; 5-word shingles, 64-bit SimHash, nine bands (candidate recall for Hamming <=8), Hamming <=8, Jaccard >=0.85; sample-only lower bound",
+        "near_sample_documents_with_match": 7,
+        "near_within_sample_rate": 0.001708984375,
+        "normalized_exact_sample_documents_with_match": 0,
+        "normalized_exact_within_sample_rate": 0.0,
+        "raw_exact_sample_documents_with_match": 0,
+        "raw_exact_within_sample_rate": 0.0
+      },
+      "sample_feature_rates": {
+        "explanation_cue": {
+          "binomial_95_high": 0.624691978056293,
+          "binomial_95_low": 0.5948286980595843,
+          "rate": 0.60986328125
+        },
+        "math_symbols_ge_2": {
+          "binomial_95_high": 0.853362706028826,
+          "binomial_95_low": 0.8310539797280092,
+          "rate": 0.842529296875
+        },
+        "question_answer_cue": {
+          "binomial_95_high": 0.3433995019508881,
+          "binomial_95_low": 0.3146360670330455,
+          "rate": 0.328857421875
+        },
+        "worked_solution_cue": {
+          "binomial_95_high": 0.6942850126938429,
+          "binomial_95_low": 0.6657288961361958,
+          "rate": 0.68017578125
+        }
+      },
+      "sample_instruction_like_rate": {
+        "binomial_95_high": 0.3433995019508881,
+        "binomial_95_low": 0.3146360670330455,
+        "rate": 0.328857421875
+      },
+      "scan": {
+        "parquet_schemas": [
+          "text: string"
+        ],
+        "row_groups": 511,
+        "sample_index_sha256": "2be3554fafc49c4aa44e2d3249a79254a606d35d55de7c55cfa9c42fd8666e61",
+        "sampled_rows": 4096,
+        "shards": 3,
+        "train_rows": 521398
+      }
+    }
+  },
+  "status": "measured_train_sample_with_estimated_corpus_totals",
+  "tokenizer_sha256": "38d623aecdf3741068dc96b41bb5c0bac837d480b99cb2c14268a7b0ce90e459",
+  "version": 1
+}

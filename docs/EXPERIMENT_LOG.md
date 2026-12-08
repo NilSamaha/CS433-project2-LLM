@@ -172,12 +172,12 @@ The supplied `exp*.log`/`baseline-*.log` excerpts report stage-local training ti
 | Exp48 (job 5219895) | 280.28m / 4.13m / unavailable | 15,894.21 (SFT; pretraining 15,885.52) | unavailable | 05:43:32 (team report) |
 | Exp65 (job 5227387) | 324.66m / 1.81m / unavailable | 8,216.46 (SFT; pretraining 8,213.40) | unavailable | 06:40:51 (Kuma log and `sacct`; completed 0:0) |
 | Exp66 (job 5227388) | 315.47m / 2.97m / unavailable | 11,634.70 (pretraining; SFT 11,630.76) | unavailable | 06:35:10 (Kuma log and `sacct`; completed 0:0) |
-| Exp73 (job 5230270) | unavailable | unavailable | unavailable | 01:21:04 (team report; completed 0:0) |
-| Exp74 (job 5230271) | unavailable | unavailable | unavailable | 01:09:25 (team report; completed 0:0) |
-| Exp75 (job 5230272) | unavailable | unavailable | unavailable | 01:11:10 (team report; completed 0:0) |
+| Exp73 (job 5230270) | — / 1.66m / unavailable | 15,894.21 (SFT) | unavailable | 01:21:04 (team report; completed 0:0) |
+| Exp74 (job 5230271) | — / 2.75m / unavailable | 15,894.21 (SFT) | unavailable | 01:09:25 (team report; completed 0:0) |
+| Exp75 (job 5230272) | — / 3.31m / unavailable | 15,894.21 (SFT) | unavailable | 01:11:10 (team report; completed 0:0) |
 | Exp76 (job 5230273) | unavailable | unavailable | unavailable | 00:11:03 (team report; completed 0:0) |
-| Exp77 (job 5230274) | unavailable | unavailable | unavailable | 01:04:26 (team report; completed 0:0) |
-| Exp78 (job 5230275) | unavailable | unavailable | unavailable | 01:10:34 (team report; completed 0:0) |
+| Exp77 (job 5230274) | — / 2.21m / unavailable | 15,894.21 (SFT) | unavailable | 01:04:26 (team report; completed 0:0) |
+| Exp78 (job 5230275) | — / 1.57m / unavailable | 11,630.64 (SFT) | unavailable | 01:10:34 (team report; completed 0:0) |
 
 ### Questions, controls, outcomes and follow-ups
 
@@ -476,6 +476,8 @@ Exp77 loads `base:d12_exp61_code_heavy_7000_base:7000`; Exp78 loads `base:d10_ex
 These estimates use the official model-specific SFT and RL FLOP formulas, actual committed parent result ledgers, and the larger of official or observed comparable RL stage costs (scaled by model FLOPs/token) before the **20%** allowance. Exp77 stays below the **strict** cap, but has materially less room than the others; runtime guards recheck actual checkpoint ledgers, parent tags, source fingerprints, saved optimizer state and remaining stage cost before training. Exp76 selects the highest saved step only inside the intermediate code checkpoint directory and checks its full lineage against committed Exp69 SFT/math/code results. No protected code or previous checkpoint is modified.
 
 **Observed full greedy evaluation (16 committed JSONs):** The result table above records all SFT, math-RL and code-RL checkpoints, exact subset accuracies to two decimals, and measured cumulative FLOPs/budget percentages. The listed projections are historical pre-run estimates. All 16 JSONs identify the expected checkpoint, use the official one-sample temperature-zero settings, cover **638** validation problems and report within-budget ledgers. Team-reported jobs **5230270–5230275** completed **0:0**, with elapsed times in the runtime table. Those durations cover the whole job, not individual stages.
+
+**SFT operational evidence (team-supplied `exp73-5230270.log` through `exp78-5230275.log` excerpts):** Exp73/74/75/77/78 SFT training took **1.66/2.75/3.31/2.21/1.57 minutes**, with peak allocated GPU memory **15,894.21/15,894.21/15,894.21/15,894.21/11,630.64 MiB** and minimum validation BPB **0.5004/0.4787/0.4724/0.4860/0.5041**. Rounded SFT-stage log costs were **1.623e16/2.434e16/2.840e16/2.029e16/1.309e16 FLOPs**; exact stage and cumulative costs are in the official result JSONs. The logs also show **19.19/17.65/17.41/19.35/13.36** from the SFT trainer's internal validation subset. `chat_sft` defaults to at most **400** sampled validation problems for that training diagnostic, while the subsequent separate `scripts.evaluate` JSONs use all **638**. The internal scores must not replace the official SFT results (**17.3738/16.8129/16.6530/16.8884/14.3229**). Exp76 has no SFT stage; separate RL training times and GPU peaks were not supplied for any of these jobs. Original log files are not committed.
 
 Exp73/74/75 independently used **40/60/70 SFT steps** from the same Exp48 base. Their SFT scores were **17.3738/16.8129/16.6530**; after 30M math RL they scored **34.0862/24.8275/17.7766**; after 5M code RL **31.4611/16.4610/7.8112**. Exp69's 50-step comparison scored **14.5788 SFT → 35.1968 math RL → 36.1764 code RL**. Thus a higher SFT score did not predict higher post-RL score, and the tested SFT-horizon relationship is sharply non-monotonic. Exp74/75 retained **36%/32% Python-math** accuracy at SFT but fell to **0% after math RL**; Exp75's final code stage also fell to **0% MBPP**. These are behavioral outcomes consistent with over-specialization or response-format changes, not proof that underlying coding knowledge was erased. Each independently trained SFT horizon uses its own learning-rate schedule and can consume a different data prefix, so duration alone is not isolated. No replicated random seeds are available.
 

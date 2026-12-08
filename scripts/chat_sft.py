@@ -42,6 +42,7 @@ from collections import Counter
 from dataclasses import asdict
 from nanochat.sft_curriculum import (InventoryExhausted, complete_optimizer_steps, family_for_index,
                                      difficulty, build_order, minibatch_orders, inventory_hash)
+from nanochat.sft_prefix_audit import PrefixAudit, lr_progress, stop_horizon
 
 # -----------------------------------------------------------------------------
 # CLI arguments
@@ -56,8 +57,14 @@ parser.add_argument("--model-tag", type=str, default=None, help="model tag to lo
 parser.add_argument("--model-step", type=int, default=None, help="model step to load from")
 parser.add_argument("--output-tag", type=str, default=None, help="tag of the output checkpoint directory (default: same as --model-tag)")
 parser.add_argument("--load-optimizer", type=int, default=1, help="warm-start optimizer from pretrained checkpoint (0=no, 1=yes)")
+parser.add_argument("--require-optimizer-state", type=int, choices=(0, 1), default=0,
+                    help="fail instead of fresh optimizer fallback if inherited optimizer shard is absent")
 # Training horizon
 parser.add_argument("--num-iterations", type=int, default=-1, help="stop after this many steps (-1 = one full pass over the mixture; never more than one pass)")
+parser.add_argument("--stop-after-iterations", type=int, default=None,
+                    help="optional earlier optimizer-update stop while retaining --num-iterations as the LR horizon")
+parser.add_argument("--prefix-audit-output", type=str, default=None,
+                    help="optional write-once hash and source audit of SFT microbatches actually trained")
 # Batch sizes (default: inherit from pretrained checkpoint)
 parser.add_argument("--max-seq-len", type=int, default=None, help="max context length (default: inherit from pretrain)")
 parser.add_argument("--device-batch-size", type=int, default=None, help="per-device batch size (default: inherit from pretrain)")
@@ -85,6 +92,17 @@ parser.add_argument("--token-balanced-plan", type=str, default=None, help="CPU-v
 parser.add_argument("--token-balanced-candidate", choices=("Exp34A", "Exp34B", "Exp34Control"), default=None,
                     help="candidate within --token-balanced-plan")
 args = parser.parse_args()
+stop_iterations = stop_horizon(args.num_iterations, args.stop_after_iterations)
+if args.require_optimizer_state and not args.load_optimizer:
+    raise ValueError("--require-optimizer-state requires --load-optimizer=1")
+if args.stop_after_iterations is not None and (args.curriculum_order is not None or args.token_balanced_plan is not None):
+    raise ValueError("--stop-after-iterations currently supports only the original best-fit SFT loader")
+if args.prefix_audit_output and (args.curriculum_order is not None or args.token_balanced_plan is not None):
+    raise ValueError("--prefix-audit-output currently supports only the original best-fit SFT loader")
+if args.prefix_audit_output and args.num_iterations <= 0:
+    raise ValueError("--prefix-audit-output requires an explicit positive SFT horizon")
+if args.prefix_audit_output and os.path.exists(args.prefix_audit_output):
+    raise FileExistsError(args.prefix_audit_output)
 user_config = vars(args).copy()
 # -----------------------------------------------------------------------------
 
@@ -146,6 +164,10 @@ total_batch_size = args.batch_size * args.max_seq_len # tokens per optimization 
 assert args.batch_size % (args.device_batch_size * ddp_world_size) == 0, (
     f"--batch-size ({args.batch_size}) must be a multiple of --device-batch-size x GPUs ({args.device_batch_size} x {ddp_world_size})")
 grad_accum_steps = total_batch_size // world_tokens_per_fwdbwd
+if args.prefix_audit_output and ddp_world_size != 1:
+    raise ValueError("--prefix-audit-output requires one GPU/process")
+prefix_audit = (PrefixAudit(args.num_iterations, stop_iterations, grad_accum_steps)
+                if args.prefix_audit_output else None)
 print0(f"Tokens / micro-batch / rank: {args.device_batch_size} x {args.max_seq_len} = {tokens_per_fwdbwd:,}")
 print0(f"Tokens / micro-batch: {world_tokens_per_fwdbwd:,}")
 print0(f"Total batch size {total_batch_size:,} => gradient accumulation steps: {grad_accum_steps}")
@@ -170,10 +192,14 @@ if args.load_optimizer:
             group["lr"] = base_lr
         print0("Loaded optimizer state from pretrained checkpoint (momentum buffers only, LRs reset)")
     else:
+        if args.require_optimizer_state:
+            raise FileNotFoundError("Required pretrained optimizer state is missing")
         print0("WARNING: optimizer checkpoint not found, starting with fresh optimizer (slightly worse)")
 
 # GradScaler for fp16 training (bf16/fp32 don't need it)
 scaler = torch.amp.GradScaler() if COMPUTE_DTYPE == torch.float16 else None
+if prefix_audit is not None and scaler is not None:
+    raise ValueError("SFT prefix audit requires an unscaled optimizer step to count actual updates")
 if scaler is not None:
     print0("GradScaler enabled for fp16 training")
 
@@ -233,7 +259,10 @@ def sft_data_generator_bos_bestfit(split, buffer_size=100, capture=None, no_wrap
             # truncate to the row capacity: a longer conversation would never fit in a row, and once the buffer
             # is full of such conversations every row would be pure padding (NaN loss, no progress)
             ids, mask = tokenizer.render_conversation(conversation, max_tokens=row_capacity)
-            if capture is None:
+            if prefix_audit is not None and split == "train":
+                family, identity = family_for_index(dataset, cursor)
+                conv_buffer.append((ids, mask, family, identity))
+            elif capture is None:
                 conv_buffer.append((ids, mask))
             else:
                 family, identity = family_for_index(dataset, cursor)
@@ -252,6 +281,7 @@ def sft_data_generator_bos_bestfit(split, buffer_size=100, capture=None, no_wrap
         mask_rows = []
         row_lengths = []  # Track actual content length (excluding padding) for each row
         feature_rows = [] if capture is not None else None
+        audit_examples = [] if prefix_audit is not None and split == "train" else None
         for _ in range(args.device_batch_size):
             row = []
             mask_row = []
@@ -293,6 +323,8 @@ def sft_data_generator_bos_bestfit(split, buffer_size=100, capture=None, no_wrap
                     mask_row.extend(conv_mask)
                     if capture is not None:
                         row_features.append((item[2], item[3], len(conv), item[4]))
+                    if audit_examples is not None:
+                        audit_examples.append((item[2], item[3], len(conv), sum(conv_mask)))
                     consumed += ddp_world_size  # Track actual consumption
                 else:
                     # No conversation fits - pad the remainder instead of cropping
@@ -316,14 +348,14 @@ def sft_data_generator_bos_bestfit(split, buffer_size=100, capture=None, no_wrap
         # Stopping condition to respect num_iterations, if given
         it += 1
         # (each yield is one micro-batch; an optimization step consumes grad_accum_steps of them)
-        if 0 < args.num_iterations * grad_accum_steps <= it and split == "train":
+        if 0 < stop_iterations * grad_accum_steps <= it and split == "train":
             last_step = True
 
         # Update progress tracking (based on consumed, not cursor, to account for buffering)
         if split == "train":
             current_epoch = epoch
             if args.num_iterations > 0:
-                approx_progress = it / (args.num_iterations * grad_accum_steps)
+                approx_progress = lr_progress(it, args.num_iterations, grad_accum_steps)
             else:
                 approx_progress = consumed / dataset_size
             # Trigger last_step when we've consumed enough (instead of when cursor wraps)
@@ -351,6 +383,8 @@ def sft_data_generator_bos_bestfit(split, buffer_size=100, capture=None, no_wrap
 
         if capture is not None:
             capture.append((inputs.cpu().clone(), targets.cpu().clone(), feature_rows))
+        if audit_examples is not None:
+            prefix_audit.enqueue(audit_examples)
 
         yield inputs, targets
 
@@ -530,6 +564,13 @@ def get_muon_momentum(it):
 # -----------------------------------------------------------------------------
 # Training loop
 x, y = next(train_loader) # prefetch the very first batch of data
+if prefix_audit is not None:
+    prefix_audit.initial_lrs = [float(group["initial_lr"]) for group in optimizer.param_groups]
+    prefix_audit.optimizer_kinds = [group["kind"] for group in optimizer.param_groups]
+    rng_bytes = torch.get_rng_state().cpu().numpy().tobytes()
+    if device_type == "cuda":
+        rng_bytes += torch.cuda.get_rng_state(device).cpu().numpy().tobytes()
+    prefix_audit.rng_state_sha256 = hashlib.sha256(rng_bytes).hexdigest()
 min_val_bpb = float("inf")
 smooth_train_loss = 0 # EMA of training loss
 ema_beta = 0.9 # EMA decay factor
@@ -607,6 +648,7 @@ while True:
                 "total_batch_size": total_batch_size, # tokens per step
                 **({"curriculum": curriculum_record} if curriculum_record is not None else {}),
                 **({"token_balanced": token_balanced_record} if token_balanced_record is not None else {}),
+                **({"sft_prefix_audit": prefix_audit.summary()} if prefix_audit is not None else {}),
                 "compute_ledger": ledger, # cumulative training compute of this checkpoint (incl. parents)
             },
             rank=ddp_rank,
@@ -621,6 +663,8 @@ while True:
     synchronize()
     t0 = time.time()
     for micro_step in range(grad_accum_steps):
+        if prefix_audit is not None:
+            prefix_audit.consume(x, y)
         loss = model(x, y)
         train_loss = loss.detach() # for logging
         loss = loss / grad_accum_steps # each .backward() is a grad sum => normalize loss here
@@ -637,6 +681,10 @@ while True:
         group["lr"] = group["initial_lr"] * lrm
         if group['kind'] == 'muon':
             group["momentum"] = muon_momentum
+    if prefix_audit is not None:
+        prefix_audit.record_applied_lr(
+            step + 1, lrm, muon_momentum, optimizer.param_groups,
+            get_lr_multiplier(min((step + 1) / args.num_iterations, 1.0)))
     if scaler is not None:
         scaler.unscale_(optimizer)
         if is_ddp_initialized():
@@ -654,6 +702,8 @@ while True:
 
     # State
     step += 1
+    if prefix_audit is not None:
+        prefix_audit.finish_step(step)
 
     # logging
     train_loss_f = train_loss.item()
@@ -695,6 +745,17 @@ print0(f"Peak memory usage: {get_max_memory() / 1024 / 1024:.2f}MiB")
 print0(f"Total training time: {total_training_time/60:.2f}m")
 print0(f"Minimum validation bpb: {min_val_bpb:.4f}")
 print0(f"Training FLOPs of this run: {num_flops_per_token * total_batch_size * step:.3e} | cumulative incl. parents: {parent_ledger['train_flops'] + num_flops_per_token * total_batch_size * step:.3e}")
+if prefix_audit is not None:
+    audit_record = prefix_audit.summary()
+    audit_record["model_tag"] = args.output_tag or args.model_tag
+    audit_record["parent"] = f"{args.source}:{args.model_tag}:{args.model_step}"
+    audit_record["data_fingerprints"] = fingerprints(mixture_sources(args.mixture), "sft")
+    audit_record["rng_seed"] = 42  # fixed by compute_init; TaskMixture has its own seed 42
+    os.makedirs(os.path.dirname(os.path.abspath(args.prefix_audit_output)), exist_ok=True)
+    with open(args.prefix_audit_output, "x", encoding="utf-8") as audit_file:
+        json.dump(audit_record, audit_file, indent=2)
+        audit_file.write("\n")
+    print0(f"SFT prefix audit: {args.prefix_audit_output}, sha256={audit_record['xy_prefix_sha256']}")
 
 # cleanup
 wandb_run.finish() # wandb run finish

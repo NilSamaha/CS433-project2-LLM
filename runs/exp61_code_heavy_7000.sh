@@ -1,5 +1,5 @@
 #!/bin/bash
-#SBATCH --job-name=RN-exp61
+#SBATCH --job-name=RN-exp61-codeheavy-7000
 #SBATCH --account=cs-433
 #SBATCH --partition=l40s
 #SBATCH --qos=academic

@@ -1,5 +1,5 @@
 #!/bin/bash
-#SBATCH --job-name=RN-exp52
+#SBATCH --job-name=RN-exp52-math30-code5-math5
 #SBATCH --account=cs-433
 #SBATCH --partition=l40s
 #SBATCH --qos=academic

@@ -88,8 +88,8 @@ parser.add_argument("--save-every", type=int, default=-1, help="save a checkpoin
 parser.add_argument("--mixture", type=str, default="gsm8k:4,mbpp:8,tinygsm:1,smoltalk:1", help="SFT mixture over built SFT sources, see tasks/registry.py")
 parser.add_argument("--curriculum-order", choices=("easy", "hard", "random"), default=None, help="optional fixed-packed-minibatch presentation order")
 parser.add_argument("--curriculum-seed", type=int, default=42, help="seed for random minibatch order")
-parser.add_argument("--token-balanced-plan", type=str, default=None, help="CPU-verified Exp34 packed-inventory JSON")
-parser.add_argument("--token-balanced-candidate", choices=("Exp34A", "Exp34B", "Exp34Control"), default=None,
+parser.add_argument("--token-balanced-plan", type=str, default=None, help="CPU-verified packed SFT inventory JSON")
+parser.add_argument("--token-balanced-candidate", choices=("Exp34A", "Exp34B", "Exp34Control", "Exp83Control", "Exp83Treatment"), default=None,
                     help="candidate within --token-balanced-plan")
 args = parser.parse_args()
 stop_iterations = stop_horizon(args.num_iterations, args.stop_after_iterations)
@@ -396,17 +396,23 @@ if args.token_balanced_plan is not None:
     from scripts.exp34_sft_dry_run import sha256_file
     if args.curriculum_order is not None or args.token_balanced_candidate is None:
         raise ValueError("Token-balanced SFT requires one candidate and cannot combine with curriculum ordering")
-    if args.source != "base" or args.model_tag != "d12_exp20_code_heavy" or args.model_step != 2520:
-        raise ValueError("Exp34 token-balanced SFT must start from Exp20 base step 2520")
+    exp83 = args.token_balanced_candidate in ("Exp83Control", "Exp83Treatment")
+    expected_tag, expected_step, expected_iterations = (
+        ("d12_exp82_seed123_base", 5040, 50) if exp83 else ("d12_exp20_code_heavy", 2520, 85))
+    if args.source != "base" or args.model_tag != expected_tag or args.model_step != expected_step:
+        raise ValueError("Token-balanced SFT must start from its designated base checkpoint")
     if not args.output_tag or args.output_tag == args.model_tag or os.path.exists(
             os.path.join(base_dir, "chatsft_checkpoints", args.output_tag)):
-        raise ValueError("Exp34 token-balanced SFT needs a new, unused output tag")
-    if ddp_world_size != 1 or args.num_iterations != 85:
-        raise ValueError("Exp34 token-balanced SFT requires one GPU and 85 fixed optimizer steps")
+        raise ValueError("Token-balanced SFT needs a new, unused output tag")
+    if ddp_world_size != 1 or args.num_iterations != expected_iterations:
+        raise ValueError("Token-balanced SFT requires one GPU and the fixed experiment horizon")
     with open(args.token_balanced_plan, encoding="utf-8") as stream:
         plan_document = json.load(stream)
     if plan_document["status"] != "feasible":
-        raise ValueError("All three Exp34 candidates must pass the CPU feasibility dry run")
+        raise ValueError("The complete CPU feasibility dry run must pass")
+    if exp83 and (set(plan_document["candidates"]) != {"Exp83Control", "Exp83Treatment"}
+                  or plan_document["matched_training_target_slots"] != 50 * 512 * 1024):
+        raise ValueError("Exp83 requires both matched 50-step packed inventories")
     plan = plan_document["candidates"][args.token_balanced_candidate]
     if plan["status"] != "feasible" or plan["rows_sha256"] != rows_sha256(plan["rows"]):
         raise ValueError("Selected packed inventory is infeasible or has changed")
@@ -434,8 +440,8 @@ if args.token_balanced_plan is not None:
                              "padding_target_tokens": plan["padding_target_tokens"],
                              "exposure": plan["exposure"]}
     user_config["token_balanced_record"] = token_balanced_record
-    print0(f"Exp34 packed inventory: {args.token_balanced_candidate}, "
-           f"85 steps, {plan['rows_sha256']}, {plan['actual_supervised_shares']}")
+    print0(f"Packed inventory: {args.token_balanced_candidate}, "
+           f"{args.num_iterations} steps, {plan['rows_sha256']}, {plan['actual_supervised_shares']}")
     n_microbatches = args.num_iterations * grad_accum_steps
     last_step, approx_progress, current_epoch = False, 0.0, 1
 

@@ -13,6 +13,12 @@
 #SBATCH --time=09:00:00
 #SBATCH --output=exp82-%j.log
 set -euo pipefail
+continue_from_base=0
+case "${1:-}" in
+    "") ;;
+    --continue-from-base) continue_from_base=1 ;;
+    *) echo "Unsupported Exp82 option: $1" >&2; exit 2 ;;
+esac
 
 if [[ -n ${SLURM_JOB_ID:-} || -n ${SLURM_SUBMIT_DIR:-} ]]; then
     repo_dir=${SLURM_SUBMIT_DIR:?Submit Exp82 from the repository root}
@@ -73,10 +79,18 @@ for source in gsm8k tinygsm mbpp; do
     required+=("$NANOCHAT_BASE_DIR/data/rl/$source/manifest.json"
                "$NANOCHAT_BASE_DIR/data/rl/$source/train.jsonl")
 done
+if (( continue_from_base )); then
+    required+=("results/$base_tag.json")
+    for name in model_005040.pt meta_005040.json optim_005040_rank0.pt; do
+        required+=("$NANOCHAT_BASE_DIR/base_checkpoints/$base_tag/$name")
+    done
+fi
 for file in "${required[@]}"; do
     [[ -s "$file" ]] || { echo "Missing required file: $file" >&2; exit 1; }
 done
-for tag in "$base_tag" "$sft_tag" "$math_tag" "$code_tag"; do
+output_tags=("$sft_tag" "$math_tag" "$code_tag")
+if (( ! continue_from_base )); then output_tags+=("$base_tag"); fi
+for tag in "${output_tags[@]}"; do
     [[ ! -e "results/$tag.json" ]] || { echo "Result already exists: $tag" >&2; exit 1; }
 done
 [[ ! -e "results/$sft_tag.prefix_audit.json" ]] || {
@@ -87,10 +101,11 @@ for tag in "$math_tag" "$code_tag"; do
         echo "GPU-memory trace already exists: $tag" >&2; exit 1;
     }
 done
-for target in "$NANOCHAT_BASE_DIR/base_checkpoints/$base_tag" \
-              "$NANOCHAT_BASE_DIR/chatsft_checkpoints/$sft_tag" \
-              "$NANOCHAT_BASE_DIR/chatrl_checkpoints/$math_tag" \
-              "$NANOCHAT_BASE_DIR/chatrl_checkpoints/$code_tag"; do
+targets=("$NANOCHAT_BASE_DIR/chatsft_checkpoints/$sft_tag"
+         "$NANOCHAT_BASE_DIR/chatrl_checkpoints/$math_tag"
+         "$NANOCHAT_BASE_DIR/chatrl_checkpoints/$code_tag")
+if (( ! continue_from_base )); then targets+=("$NANOCHAT_BASE_DIR/base_checkpoints/$base_tag"); fi
+for target in "${targets[@]}"; do
     [[ ! -e "$target" ]] || { echo "Checkpoint target already exists: $target" >&2; exit 1; }
 done
 if [[ ${EXP82_STARTUP_CHECK_ONLY:-0} == 1 ]]; then
@@ -133,22 +148,34 @@ start_gpu_monitor() {
     monitor_pid=$!
 }
 
-python -u -m scripts.base_train \
+if (( continue_from_base )); then
+    audit_dir="$NANOCHAT_BASE_DIR/diagnostics/exp82-continuation/${SLURM_JOB_ID:-local-$(date +%Y%m%d%H%M%S)}"
+    python -m scripts.exp82_replication continuation --base-dir "$NANOCHAT_BASE_DIR" \
+        --audit-output="$audit_dir/parent.json"
+else
+    python -u -m scripts.base_train \
     --depth=12 --aspect-ratio=64 --head-dim=128 --max-seq-len=1024 \
     --window-pattern=L --mixture="$mixture" --num-iterations=5040 \
     --batch-size=512 --device-batch-size=32 --init-seed=123 \
     --log-packed-source-tokens --model-tag="$base_tag" --run=dummy
-python -u -m scripts.evaluate --model "base:$base_tag:5040" --output "results/$base_tag.json"
-base_step=$(python -m scripts.exp82_replication stage --base-dir "$NANOCHAT_BASE_DIR" --kind=base)
+    python -u -m scripts.evaluate --model "base:$base_tag:5040" --output "results/$base_tag.json"
+fi
+select_step() {
+    local step
+    step=$(python -m scripts.exp82_replication stage --base-dir "$NANOCHAT_BASE_DIR" --kind="$1") || return
+    [[ "$step" =~ ^[0-9]+$ ]] || { echo "Invalid checkpoint selector output: $step" >&2; return 2; }
+    printf '%s\n' "$step"
+}
+base_step=$(select_step base)
 
 python -u -m scripts.chat_sft \
-    --source=base --model-tag="$base_tag" --model-step="$base_step" --load-optimizer=1 \
+    --source=base --model-tag="$base_tag" --model-step="$base_step" --load-optimizer=1 --require-optimizer-state=1 \
     --output-tag="$sft_tag" --mixture="gsm8k:4,mbpp:8,tinygsm:1,smoltalk:1" \
     --num-iterations=50 --batch-size=512 --device-batch-size=32 \
     --val-every=0 --save-every=25 \
     --prefix-audit-output="results/$sft_tag.prefix_audit.json" --run=dummy
 python -u -m scripts.evaluate --model "sft:$sft_tag:50" --output "results/$sft_tag.json"
-sft_step=$(python -m scripts.exp82_replication stage --base-dir "$NANOCHAT_BASE_DIR" --kind=sft)
+sft_step=$(select_step sft)
 
 start_gpu_monitor "$math_tag"
 python -u -m scripts.chat_rl --source=sft --model-tag="$sft_tag" \
@@ -156,7 +183,7 @@ python -u -m scripts.chat_rl --source=sft --model-tag="$sft_tag" \
     --math-tokens=30000000 --code-tokens=0 --run=dummy
 stop_gpu_monitor
 python -u -m scripts.evaluate --model "rl:$math_tag" --output "results/$math_tag.json"
-math_step=$(python -m scripts.exp82_replication stage --base-dir "$NANOCHAT_BASE_DIR" --kind=math)
+math_step=$(select_step math)
 
 start_gpu_monitor "$code_tag"
 python -u -m scripts.chat_rl --source=rl --model-tag="$math_tag" \

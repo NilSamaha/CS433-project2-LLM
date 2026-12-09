@@ -5,6 +5,7 @@ import hashlib
 import json
 import math
 import sys
+from contextlib import redirect_stdout
 from pathlib import Path
 
 from scripts.evaluate import OFFICIAL_CONFIG
@@ -89,7 +90,7 @@ def preflight():
     guarded = base + sft + 1.2 * sum(conservative)
     assert guarded < LIMIT
     print(f"Exp82 official plan {total:.16e}; observed-cost projection {observed:.16e}; "
-          f"20% RL guard {guarded:.16e} FLOPs ({100 * guarded / LIMIT:.4f}%).")
+          f"20% RL guard {guarded:.16e} FLOPs ({100 * guarded / LIMIT:.4f}%).", file=sys.stderr)
     return base, sft, planned, conservative
 
 
@@ -191,7 +192,8 @@ def reference(root):
             digest.update(chunk)
     assert digest.hexdigest() == read_json("results/exp34_sft_token_census.json")["tokenizer_sha256"]
     print("Verified Exp48/69 runner arguments, checkpoint metadata, official results, "
-          "source fingerprints and tokenizer; historical initialization seed 42 is inferred from code.")
+          "source fingerprints and tokenizer; historical initialization seed 42 is inferred from code.",
+          file=sys.stderr)
 
 
 def verify_stage(root, kind):
@@ -208,6 +210,10 @@ def verify_stage(root, kind):
     assert [s["stage"] for s in stages] == ["base_train", "sft"][:index + 1] + ["rl"] * max(0, index - 1)
     assert stages[-1].get("parent") == (None if index == 0 else
         f"{('base', 'sft', 'rl')[index - 1]}:{TAGS[index - 1]}:{stages[index - 1]['step']}")
+    if index:
+        _, parent = checkpoint(root, ("base", "sft", "rl")[index - 1],
+                               TAGS[index - 1], stages[index - 1]["step"])
+        assert stages[:-1] == parent["compute_ledger"]["stages"], "Inherited ledger changed"
     assert math.isclose(stages[0]["flops"], base_cost, rel_tol=1e-9)
     if index >= 1:
         assert math.isclose(stages[1]["flops"], sft_cost, rel_tol=1e-9)
@@ -233,6 +239,7 @@ def verify_stage(root, kind):
               file=sys.stderr)
     if kind == "sft":
         user = meta["user_config"]
+        assert user["require_optimizer_state"] == 1
         assert (user["source"], user["model_tag"], user["model_step"],
                 user["num_iterations"], user["batch_size"], user["device_batch_size"],
                 user["mixture"], user["load_optimizer"]) == (
@@ -259,20 +266,82 @@ def verify_stage(root, kind):
     return step
 
 
+def continuation(root, results_dir="results"):
+    """Verify the completed base and reserve its original, unused descendants."""
+    from scripts.exp81_control import prepared_jsonl_hash, sha256_file
+
+    root = Path(root)
+    reference(root)
+    assert verify_stage(root, "base") == 5040
+    _, base = checkpoint(root, "base", BASE, 5040)
+    _, original = checkpoint(root, "base", REFERENCE[0][1], 5040)
+    assert base["model_config"] == original["model_config"]
+    assert base["mixture"] == original["mixture"] == {"finemath": .3, "codeparrot": .7}
+    assert base["compute_ledger"]["stages"][0]["data"] == original["compute_ledger"]["stages"][0]["data"]
+    # Output names, initialization, and passive source accounting are the only differences.
+    for key, value in original["user_config"].items():
+        if key not in {"model_tag", "init_seed", "log_packed_source_tokens"}:
+            assert base["user_config"][key] == value, f"Pretraining setting differs: {key}"
+    assert base["user_config"].get("resume_from_step", -1) == -1
+    optimizer = root / FOLDERS["base"] / BASE / "optim_005040_rank0.pt"
+    assert optimizer.is_file() and optimizer.stat().st_size > 0, "Missing completed base optimizer"
+    for source, tag in (("sft", SFT), ("rl", MATH), ("rl", CODE)):
+        assert not (root / FOLDERS[source] / tag).exists(), f"Partial/existing checkpoint target: {tag}"
+        for suffix in (".json", ".prefix_audit.json", ".gpu_memory_mib.txt"):
+            assert not (Path(results_dir) / f"{tag}{suffix}").exists(), f"Partial/existing output: {tag}{suffix}"
+    packed = base["dataloader_state_dict"]["packed_tokens"]
+    original_loader = original.get("dataloader_state_dict", {})
+    previous = original_loader.get("packed_tokens")
+    print(f"Exp82 packed exposure {packed}; shares "
+          f"{ {k: v / sum(packed.values()) for k, v in packed.items()} }; "
+          f"Exp48 packed counters: {previous if previous is not None else 'not recorded'}. "
+          "Nominal weights balance pre-crop buffer intake, not packed input tokens.", file=sys.stderr)
+    data_hashes = {f"{kind}/{name}": prepared_jsonl_hash(root, kind, name)
+                   for kind in ("sft", "rl") for name in SOURCES[kind]}
+    files = {"model": root / FOLDERS["base"] / BASE / "model_005040.pt",
+             "metadata": root / FOLDERS["base"] / BASE / "meta_005040.json",
+             "optimizer": optimizer, "tokenizer": root / "tokenizer/tokenizer.pkl"}
+    return {"parent": f"base:{BASE}:5040", "init_seed": base["user_config"]["init_seed"],
+            "train_flops": base["compute_ledger"]["train_flops"],
+            "file_sha256": {name: sha256_file(path) for name, path in files.items()},
+            "training_jsonl_sha256": data_hashes, "packed_input_tokens": packed,
+            "exp48_packed_input_tokens": previous,
+            "source_intake_tokens": base["dataloader_state_dict"].get("tokens"),
+            "exp48_source_intake_tokens": original_loader.get("tokens"),
+            "source_positions": base["dataloader_state_dict"]["sources"],
+            "exp48_source_positions": original_loader.get("sources"),
+            "exact_historical_packed_equality_verified": previous == packed if previous is not None else False,
+            "descendant_outputs_absent": True}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("preflight", "reference", "stage"))
+    parser.add_argument("mode", choices=("preflight", "reference", "stage", "continuation"))
     parser.add_argument("--base-dir", type=Path)
     parser.add_argument("--kind", choices=("base", "sft", "math", "code"))
+    parser.add_argument("--audit-output", type=Path)
     args = parser.parse_args()
     if args.mode == "preflight":
         preflight()
     elif args.mode == "reference":
         assert args.base_dir is not None
         reference(args.base_dir)
+    elif args.mode == "continuation":
+        assert args.base_dir is not None and args.audit_output is not None
+        assert not args.audit_output.exists(), f"Audit already exists: {args.audit_output}"
+        with redirect_stdout(sys.stderr):
+            audit = continuation(args.base_dir)
+        args.audit_output.parent.mkdir(parents=True, exist_ok=True)
+        with args.audit_output.open("x", encoding="utf-8") as stream:
+            json.dump(audit, stream, indent=2)
+            stream.write("\n")
     else:
         assert args.base_dir is not None and args.kind is not None
-        print(verify_stage(args.base_dir, args.kind))
+        # stdout is a machine-readable interface used by shell command substitution.
+        # Redirect nested diagnostics too, so future helpers cannot contaminate it.
+        with redirect_stdout(sys.stderr):
+            step = verify_stage(args.base_dir, args.kind)
+        print(step)
 
 
 if __name__ == "__main__":

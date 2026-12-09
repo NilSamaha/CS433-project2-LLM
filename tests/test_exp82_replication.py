@@ -1,8 +1,10 @@
 """Focused seed, reference, Slurm-spool and ledger checks for Exp82."""
 
 import hashlib
+import io
 import json
 import os
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 import shutil
 import subprocess
@@ -107,6 +109,67 @@ class Exp82Tests(unittest.TestCase):
             (work / "results/d12_exp82_seed123_base.json").unlink()
             (base / "base_checkpoints/d12_exp82_seed123_base").mkdir()
             self.assertIn("Checkpoint target already exists", run().stderr)
+            # A copied continuation wrapper must accept the completed base, while
+            # preserving all downstream overwrite guards in an isolated repository.
+            write(base / "base_checkpoints/d12_exp82_seed123_base/model_005040.pt")
+            write(base / "base_checkpoints/d12_exp82_seed123_base/meta_005040.json")
+            optimizer = base / "base_checkpoints/d12_exp82_seed123_base/optim_005040_rank0.pt"
+            write(optimizer)
+            write(work / "results/d12_exp82_seed123_base.json")
+            shared = work / "runs/exp82_exp69_seed_replication.sh"
+            shared.parent.mkdir()
+            shutil.copyfile(ROOT / "runs/exp82_exp69_seed_replication.sh", shared)
+            shutil.copyfile(ROOT / "runs/exp82_continue_from_base.sh", spool)
+            self.assertEqual(run().returncode, 0, run().stderr)
+            optimizer.unlink()
+            self.assertIn("Missing required file", run().stderr)
+            write(optimizer)
+            for folder, tag in (("chatsft_checkpoints", exp82.SFT),
+                                ("chatrl_checkpoints", exp82.MATH),
+                                ("chatrl_checkpoints", exp82.CODE)):
+                target = base / folder / tag
+                target.mkdir(parents=True)
+                self.assertIn("Checkpoint target already exists", run().stderr)
+                target.rmdir()
+            for tag in (exp82.SFT, exp82.MATH, exp82.CODE):
+                result = work / "results" / f"{tag}.json"
+                write(result)
+                self.assertIn("Result already exists", run().stderr)
+                result.unlink()
+            audit = work / "results" / f"{exp82.SFT}.prefix_audit.json"
+            write(audit)
+            self.assertIn("SFT audit already exists", run().stderr)
+            audit.unlink()
+            # Exercise the entire continuation command path without executing a
+            # trainer/evaluator. Only the copied runner's scratch path is changed.
+            shared.write_text(shared.read_text().replace(
+                '/scratch/$USER/nanochat', str(base)))
+            fake = root / "bin/python"
+            write(fake, '''#!/bin/bash
+set -eu
+printf '%s\\n' "$*" >> "$EXP82_COMMAND_LOG"
+if [[ "$*" == *scripts.base_train* || "$*" == *"base:d12_exp82_seed123_base:5040"* ]]; then exit 91; fi
+if [[ "$*" == *"scripts.exp82_replication stage"* ]]; then
+    if [[ ${EXP82_DIRTY_SELECTOR:-0} == 1 ]]; then echo 'Exp82 official plan diagnostic'; fi
+    case "$*" in *--kind=base*) echo 5040;; *--kind=sft*) echo 50;; *--kind=math*) echo 714;; *--kind=code*) echo 105;; esac
+fi
+''')
+            fake.chmod(0o755)
+            env.update(EXP82_STARTUP_CHECK_ONLY="0", PATH=f"{fake.parent}:/usr/bin:/bin",
+                       EXP82_COMMAND_LOG=str(root / "commands.txt"))
+            result = run()
+            self.assertEqual(result.returncode, 0, result.stderr)
+            commands = (root / "commands.txt").read_text()
+            self.assertIn("scripts.chat_sft --source=base", commands)
+            self.assertIn("--model-step=5040 --load-optimizer=1 --require-optimizer-state=1", commands)
+            self.assertIn("--math-tokens=30000000 --code-tokens=0", commands)
+            self.assertIn("--math-tokens=0 --code-tokens=5000000", commands)
+            self.assertNotIn("scripts.base_train", commands)
+            self.assertNotIn("scripts.evaluate --model base:", commands)
+            (root / "commands.txt").unlink()
+            env["EXP82_DIRTY_SELECTOR"] = "1"
+            self.assertIn("Invalid checkpoint selector output", run().stderr)
+            self.assertNotIn("scripts.chat_sft", (root / "commands.txt").read_text())
 
     def test_base_stage_requires_seed_lineage_and_packed_source_totals(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -119,7 +182,7 @@ class Exp82Tests(unittest.TestCase):
                     "user_config": {"init_seed": 123, "init_from": None, "num_iterations": 5040,
                                     "batch_size": 512, "device_batch_size": 32},
                     "dataloader_state_dict": {"packed_tokens": {
-                        "finemath": 792723456, "codeparrot": 1849688064}, "sources": {}},
+                        "finemath": 1367990356, "codeparrot": 1274421164}, "sources": {}},
                     "compute_ledger": {"stages": [stage], "train_flops": base}}
             folder = root / "base_checkpoints" / exp82.BASE
             write(folder / "model_005040.pt")
@@ -135,6 +198,65 @@ class Exp82Tests(unittest.TestCase):
             with patch.object(exp82, "official_result", side_effect=lambda tag, source, step=None:
                               official if tag == exp82.BASE else original(tag, source, step)):
                 self.assertEqual(exp82.verify_stage(root, "base"), 5040)
+                plan = exp82.costs()
+
+                def noisy_preflight():
+                    # Reproduce the old nested diagnostic that polluted $(...).
+                    print("Exp82 official plan diagnostic")
+                    return plan
+
+                with patch.object(exp82, "preflight", side_effect=noisy_preflight):
+                    legacy = io.StringIO()
+                    with redirect_stdout(legacy), redirect_stderr(io.StringIO()):
+                        print(exp82.verify_stage(root, "base"))
+                    with self.assertRaises(ValueError):
+                        int(legacy.getvalue())
+                    stdout, stderr = io.StringIO(), io.StringIO()
+                    with patch("sys.argv", ["exp82", "stage", "--base-dir", str(root), "--kind=base"]), \
+                            redirect_stdout(stdout), redirect_stderr(stderr):
+                        exp82.main()
+                    self.assertEqual(stdout.getvalue(), "5040\n")
+                    self.assertIn("Exp82 official plan diagnostic", stderr.getvalue())
+                # The continuation provenance check is read-only and retains the
+                # existing base ledger; it must reject a missing saved optimizer.
+                meta["mixture"] = {"finemath": .3, "codeparrot": .7}
+                write(folder / "meta_005040.json", meta)
+                optimizer = folder / "optim_005040_rank0.pt"
+                write(optimizer, "saved optimizer")
+                old = root / "base_checkpoints" / exp82.REFERENCE[0][1]
+                historical = json.loads(json.dumps(meta))
+                historical["user_config"]["init_seed"] = 42
+                historical["compute_ledger"]["stages"][0]["model_tag"] = exp82.REFERENCE[0][1]
+                historical["dataloader_state_dict"].pop("packed_tokens")
+                write(old / "model_005040.pt")
+                write(old / "meta_005040.json", historical)
+                for kind in ("sft", "rl"):
+                    for name in exp82.SOURCES[kind]:
+                        payload = f"{kind}:{name}\n"
+                        data = root / "data" / kind / name
+                        write(data / "train.jsonl", payload)
+                        write(data / "manifest.json", {"outputs": [{"file": "train.jsonl",
+                              "content_sha256": hashlib.sha256(payload.encode()).hexdigest()}]})
+                write(root / "tokenizer/tokenizer.pkl", "fixed tokenizer")
+                with patch.object(exp82, "reference"):
+                    proof = exp82.continuation(root, results_dir=root / "results")
+                    self.assertEqual(proof["train_flops"], base)
+                    self.assertEqual(proof["init_seed"], 123)
+                    self.assertEqual(proof["file_sha256"]["optimizer"],
+                                     hashlib.sha256(b"saved optimizer").hexdigest())
+                    self.assertFalse(proof["exact_historical_packed_equality_verified"])
+                    optimizer.unlink()
+                    with self.assertRaisesRegex(AssertionError, "optimizer"):
+                        exp82.continuation(root, results_dir=root / "results")
+                    write(optimizer)
+                    bad_data = root / "data/sft/mbpp/train.jsonl"
+                    write(bad_data, "changed bytes")
+                    with self.assertRaisesRegex(ValueError, "bytes differ"):
+                        exp82.continuation(root, results_dir=root / "results")
+                    write(bad_data, "sft:mbpp\n")
+                    write(root / "results" / f"{exp82.SFT}.prefix_audit.json")
+                    with self.assertRaisesRegex(AssertionError, "Partial/existing output"):
+                        exp82.continuation(root, results_dir=root / "results")
                 meta["user_config"]["init_seed"] = 42
                 write(folder / "meta_005040.json", meta)
                 with self.assertRaises(AssertionError):

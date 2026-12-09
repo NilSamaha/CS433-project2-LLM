@@ -271,8 +271,20 @@ class Exp81ControlsTests(unittest.TestCase):
     def test_spooled_startup_checks_required_files_and_overwrite(self):
         with TemporaryDirectory() as tmp:
             temporary = Path(tmp)
-            copied = temporary / "exp81_sft_lr_schedule.sh"
-            shutil.copyfile(ROOT / "runs" / copied.name, copied)
+            repository = temporary / "repository"
+            repository.mkdir()
+            copied = temporary / "spool" / "slurm_script"
+            copied.parent.mkdir()
+            shutil.copyfile(ROOT / "runs" / "exp81_sft_lr_schedule.sh", copied)
+            for relative in ("README.md", "scripts/exp81_control.py",
+                             "results/exp34_sft_token_census.json",
+                             "results/d12_exp48_code_heavy_long_sft.json",
+                             "results/d12_exp69_sft50_sft.json",
+                             "results/d12_exp69_sft50_math_rl_30m.json",
+                             "data/val/math_val.jsonl", "data/val/code_val.jsonl"):
+                path = repository / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("fixture")
             home = temporary / "home"
             activation = home / "projects" / "CS433-project2-LLM" / ".venv" / "bin" / "activate"
             activation.parent.mkdir(parents=True)
@@ -291,10 +303,10 @@ class Exp81ControlsTests(unittest.TestCase):
             for path in files:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text("fixture")
-            env = {**os.environ, "HOME": str(home), "SLURM_SUBMIT_DIR": str(ROOT),
+            env = {**os.environ, "HOME": str(home), "SLURM_SUBMIT_DIR": str(repository),
                    "EXP81_STARTUP_CHECK_ONLY": "1", "EXP81_TEST_BASE_DIR": str(base)}
             def invoke():
-                return subprocess.run(["bash", str(copied)], cwd=temporary, env=env,
+                return subprocess.run(["bash", str(copied)], cwd=repository, env=env,
                                       capture_output=True, text=True)
             self.assertIn("guards passed", invoke().stdout)
             files[-1].unlink()
@@ -302,6 +314,19 @@ class Exp81ControlsTests(unittest.TestCase):
             self.assertNotEqual(failed.returncode, 0)
             self.assertIn("Missing required file", failed.stderr)
             files[-1].write_text("fixture")
+            for tag in (tag for pair in TAGS.values() for tag in pair):
+                result = repository / "results" / f"{tag}.json"
+                result.write_text("existing result")
+                failed = invoke()
+                self.assertNotEqual(failed.returncode, 0)
+                self.assertIn("Result already exists", failed.stderr)
+                result.unlink()
+            sft_checkpoint = base / "chatsft_checkpoints" / TAGS["control"][0]
+            sft_checkpoint.mkdir(parents=True)
+            failed = invoke()
+            self.assertNotEqual(failed.returncode, 0)
+            self.assertIn("Checkpoint already exists", failed.stderr)
+            sft_checkpoint.rmdir()
             (base / "chatrl_checkpoints" / "d12_exp81_control_math_rl_30m").mkdir(parents=True)
             failed = invoke()
             self.assertNotEqual(failed.returncode, 0)
@@ -317,7 +342,10 @@ class Exp81ControlsTests(unittest.TestCase):
         self.assertEqual(len(tags), len(set(tags)))
         self.assertNotIn(BASE_TAG, tags)
         self.assertTrue(all("exp81" in tag for tag in tags))
-        self.assertTrue(all(not (ROOT / "results" / f"{tag}.json").exists() for tag in tags))
+        self.assertEqual(set(tags), {
+            "d12_exp81_control_sft50", "d12_exp81_control_math_rl_30m",
+            "d12_exp81_schedule85_stop50_sft", "d12_exp81_schedule85_stop50_math_rl_30m",
+        })
 
 
 if __name__ == "__main__":

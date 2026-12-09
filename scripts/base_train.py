@@ -43,6 +43,7 @@ from nanochat.datapipe import fingerprints
 from nanochat.common import compute_init, compute_cleanup, print0, DummyWandb, print_banner, get_base_dir, autodetect_device_type, get_peak_flops, COMPUTE_DTYPE, COMPUTE_DTYPE_REASON, is_ddp_initialized
 from nanochat.tokenizer import get_tokenizer, get_token_bytes
 from nanochat.checkpoint_manager import save_checkpoint, load_checkpoint, find_last_step
+from nanochat.pretrain_seed import apply_initialization_seed
 from nanochat.loss_eval import evaluate_bpb
 from nanochat.engine import Engine
 from nanochat.flash_attention import HAS_FA3
@@ -71,6 +72,8 @@ parser.add_argument("--max-seq-len", type=int, default=1024, help="max context l
 parser.add_argument("--window-pattern", type=str, default="L", help="sliding window pattern tiled across layers: L=full, S=quarter context (e.g. 'SSSL'). Use S only with Flash Attention 3 (H100)")
 # Initialization
 parser.add_argument("--init-from", type=str, default=None, help="continue from a base checkpoint '<model_tag>[:<step>]' (architecture args are then taken from it)")
+parser.add_argument("--init-seed", type=int, default=42,
+                    help="model-initialization seed for an independent from-scratch run (default: original 42)")
 # Training horizon (only one used, in order of precedence)
 parser.add_argument("--num-iterations", type=int, required=True, help="number of optimization steps (the training length)")
 # Optimization
@@ -93,6 +96,10 @@ parser.add_argument("--save-every", type=int, default=-1, help="save checkpoints
 # Output
 parser.add_argument("--model-tag", type=str, default=None, help="override model tag for checkpoint directory name")
 args = parser.parse_args()
+if not 0 <= args.init_seed < 2**63:
+    parser.error("--init-seed must be a nonnegative signed 64-bit integer")
+if args.init_seed != 42 and (args.init_from is not None or args.resume_from_step != -1):
+    parser.error("a non-default --init-seed requires from-scratch training")
 user_config = vars(args).copy()  # for logging
 # -----------------------------------------------------------------------------
 # Compute init and wandb logging
@@ -178,6 +185,8 @@ model_config = model.config
 model_config_kwargs = asdict(model_config)
 print0(f"Model config:\n{json.dumps(model_config_kwargs, indent=2)}")
 model.to_empty(device=device) # 2) All tensors get storage on target device but with uninitialized (garbage) data
+if apply_initialization_seed(args.init_seed, device_type):
+    print0(f"Independent model initialization seed: {args.init_seed}")
 model.init_weights() # 3) All tensors get initialized
 if init_data is not None:
     assert init_meta["model_config"] == model_config_kwargs, f"Architecture mismatch with --init-from checkpoint: {init_meta['model_config']}"

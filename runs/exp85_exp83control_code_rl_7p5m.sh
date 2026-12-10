@@ -1,0 +1,20 @@
+#!/bin/bash
+#SBATCH --job-name=RN-exp85-control-code-7p5M
+#SBATCH --account=cs-433
+#SBATCH --partition=l40s
+#SBATCH --qos=academic
+#SBATCH --gres=gpu:1
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=40G
+#SBATCH --time=02:00:00
+#SBATCH --output=exp85-code-7p5M-%j.log
+set -euo pipefail
+experiment=85
+if [[ -n ${SLURM_JOB_ID:-} || -n ${SLURM_SUBMIT_DIR:-} ]]; then
+    repo_dir=${SLURM_SUBMIT_DIR:?Submit from the repository root}
+else
+    repo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
+fi
+[[ -f "$repo_dir/runs/exp84_85_code_horizon_common.sh" ]] || { echo "Missing shared runner" >&2; exit 1; }
+if [[ ${EXP84_85_PATH_CHECK_ONLY:-0} == 1 ]]; then echo "$repo_dir"; exit 0; fi
+source "$repo_dir/runs/exp84_85_code_horizon_common.sh"

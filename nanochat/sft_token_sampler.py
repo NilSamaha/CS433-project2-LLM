@@ -214,3 +214,15 @@ def render_plan_batch(plan, tasks, tokenizer, microbatch_index):
     if len(inputs) != plan["device_batch_size"]:
         raise ValueError("Incomplete planned device microbatch")
     return torch.tensor(inputs, dtype=torch.int32), torch.tensor(targets, dtype=torch.int64)
+
+
+def plan_batch_examples(plan, tasks, tokenizer, microbatch_index):
+    """Passive source records for the exact rows replayed by render_plan_batch."""
+    start = microbatch_index * plan["device_batch_size"]
+    examples = []
+    for row in plan["rows"][start:start + plan["device_batch_size"]]:
+        for source_id, index in row:
+            source = SOURCES[source_id]
+            length, supervised, _, _ = example_metrics(tokenizer, tasks[source][index], plan["max_seq_len"] + 1)
+            examples.append((source, f"{source}:{index}", length, supervised))
+    return examples

@@ -91,14 +91,20 @@ parser.add_argument("--curriculum-seed", type=int, default=42, help="seed for ra
 parser.add_argument("--token-balanced-plan", type=str, default=None, help="CPU-verified packed SFT inventory JSON")
 parser.add_argument("--token-balanced-candidate", choices=("Exp34A", "Exp34B", "Exp34Control", "Exp83Control", "Exp83Treatment"), default=None,
                     help="candidate within --token-balanced-plan")
+parser.add_argument("--replicate-exp83-control", action="store_true",
+                    help="Exp89 only: replay Exp83Control inventory from the Exp48 base/optimizer")
 args = parser.parse_args()
 stop_iterations = stop_horizon(args.num_iterations, args.stop_after_iterations)
 if args.require_optimizer_state and not args.load_optimizer:
     raise ValueError("--require-optimizer-state requires --load-optimizer=1")
 if args.stop_after_iterations is not None and (args.curriculum_order is not None or args.token_balanced_plan is not None):
     raise ValueError("--stop-after-iterations currently supports only the original best-fit SFT loader")
-if args.prefix_audit_output and (args.curriculum_order is not None or args.token_balanced_plan is not None):
-    raise ValueError("--prefix-audit-output currently supports only the original best-fit SFT loader")
+if args.prefix_audit_output and args.curriculum_order is not None:
+    raise ValueError("--prefix-audit-output cannot combine with curriculum ordering")
+if args.replicate_exp83_control and (args.token_balanced_candidate != "Exp83Control" or
+        not args.token_balanced_plan or not args.prefix_audit_output or
+        not args.require_optimizer_state or not args.load_optimizer):
+    raise ValueError("Exp89 requires Exp83Control inventory, consumed-prefix audit and saved optimizer")
 if args.prefix_audit_output and args.num_iterations <= 0:
     raise ValueError("--prefix-audit-output requires an explicit positive SFT horizon")
 if args.prefix_audit_output and os.path.exists(args.prefix_audit_output):
@@ -399,6 +405,8 @@ if args.token_balanced_plan is not None:
     exp83 = args.token_balanced_candidate in ("Exp83Control", "Exp83Treatment")
     expected_tag, expected_step, expected_iterations = (
         ("d12_exp82_seed123_base", 5040, 50) if exp83 else ("d12_exp20_code_heavy", 2520, 85))
+    if args.replicate_exp83_control:
+        expected_tag = "d12_exp48_code_heavy_long_base"
     if args.source != "base" or args.model_tag != expected_tag or args.model_step != expected_step:
         raise ValueError("Token-balanced SFT must start from its designated base checkpoint")
     if not args.output_tag or args.output_tag == args.model_tag or os.path.exists(
@@ -449,6 +457,9 @@ if args.token_balanced_plan is not None:
         global last_step, approx_progress
         for micro_index in range(n_microbatches):
             x, y = render_plan_batch(plan, token_tasks, tokenizer, micro_index)
+            if prefix_audit is not None:
+                from nanochat.sft_token_sampler import plan_batch_examples
+                prefix_audit.enqueue(plan_batch_examples(plan, token_tasks, tokenizer, micro_index))
             approx_progress = (micro_index + 1) / n_microbatches
             yield x.to(device), y.to(device)
         last_step = True

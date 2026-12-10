@@ -1,5 +1,6 @@
 import copy
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -41,6 +42,9 @@ class Exp83AncestryTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
+        previous_cwd = Path.cwd()
+        os.chdir(self.root)
+        self.addCleanup(os.chdir, previous_cwd)
         self.config = {"n_layer": 12, "n_embd": 768, "sequence_len": 1024,
                        "n_head": 6, "window_pattern": "L"}
         self.base = {"uid": "base-uid", "stage": "base_train", "model_tag": exp83.BASE,

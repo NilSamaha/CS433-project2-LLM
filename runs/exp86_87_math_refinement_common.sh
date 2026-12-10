@@ -1,0 +1,28 @@
+#!/bin/bash
+set -euo pipefail
+[[ -n ${repo_dir:-} && -f "$repo_dir/scripts/exp86_87_math_refinement.py" ]] || {
+    echo "Missing Exp86/87 repository or checker" >&2; exit 1;
+}
+cd "$repo_dir"
+export NANOCHAT_BASE_DIR="/scratch/$USER/nanochat"
+export OMP_NUM_THREADS=1
+source "$HOME/projects/CS433-project2-LLM/.venv/bin/activate"
+case "$experiment" in
+    86) tag=d12_exp86_exp84_math_rl_2p5m; parent_tag=d12_exp84_exp83control_code_rl_2p5m ;;
+    87) tag=d12_exp87_exp83control_math_rl_2p5m; parent_tag=d12_exp83_control_code_rl_5m ;;
+    *) echo "Unsupported experiment: $experiment" >&2; exit 2 ;;
+esac
+mkdir -p results
+if [[ ${EXP86_87_PREFLIGHT_ONLY:-0} == 1 ]]; then
+    python -m scripts.exp86_87_math_refinement preflight --experiment "$experiment" --base-dir "$NANOCHAT_BASE_DIR"
+    exit 0
+fi
+parent_step=$(python -m scripts.exp86_87_math_refinement start --experiment "$experiment" --base-dir "$NANOCHAT_BASE_DIR")
+[[ $parent_step =~ ^[0-9]+$ ]] || { echo "Invalid parent selector output: $parent_step" >&2; exit 1; }
+set -o noclobber
+: > "results/$tag.training.log"
+python -u -m scripts.chat_rl --source=rl --model-tag="$parent_tag" --model-step="$parent_step" \
+    --output-tag="$tag" --math-tokens=2500000 --code-tokens=0 --run=dummy \
+    2>&1 | tee -a "results/$tag.training.log"
+python -u -m scripts.evaluate --model "rl:$tag" --output "results/$tag.json"
+python -m scripts.exp86_87_math_refinement finish --experiment "$experiment" --base-dir "$NANOCHAT_BASE_DIR"

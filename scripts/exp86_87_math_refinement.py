@@ -1,4 +1,4 @@
-"""Two independently restarted 2.5M math-RL stages; no parent steps are assumed."""
+"""Matched final 2.5M math-RL stages (Exp86–88); no parent steps are assumed."""
 
 import argparse
 from contextlib import redirect_stdout
@@ -21,6 +21,7 @@ TOKENS = 2_500_000
 EXPERIMENTS = {
     "86": ("d12_exp86_exp84_math_rl_2p5m", "d12_exp84_exp83control_code_rl_2p5m", 2_500_000, 38.7957, 69.9900),
     "87": ("d12_exp87_exp83control_math_rl_2p5m", "d12_exp83_control_code_rl_5m", 5_000_000, 38.7594, 70.0781),
+    "88": ("d12_exp88_exp85_math_rl_2p5m", "d12_exp85_exp83control_code_rl_7p5m", 7_500_000, 38.8655, 70.1660),
 }
 
 
@@ -109,12 +110,26 @@ def parent_check(root, experiment):
     return step, meta, report
 
 
+def completed_math_references():
+    """Exp88's completed sibling results must be original official files too."""
+    reports = {}
+    for exp, score, fraction in (("86", 41.1561, 70.0768), ("87", 39.3102, 70.1661)):
+        report = official_result(EXPERIMENTS[exp][0], "rl")
+        validate_report(report)
+        if (not math.isclose(100 * report["summary"]["final_score"], score, abs_tol=.000051) or
+                not math.isclose(100 * report["budget"]["fraction_of_budget"], fraction, abs_tol=.000051)):
+            raise ValueError(f"Exp{exp} official outcome differs from team report")
+        reports[exp] = report
+    return reports
+
+
 def preflight(root, experiment):
     started = time.time()
     root = Path(root)
     for path in outputs(root, experiment):
         if path.exists():
             raise FileExistsError(f"Existing output: {path}")
+    references = completed_math_references() if experiment == "88" else {}
     step, meta, report = parent_check(root, experiment)
     # Verify the same permitted fixed GSM8K problem definition/exclusions as chat_rl.
     manifest = read_manifest("gsm8k", "rl")
@@ -136,6 +151,7 @@ def preflight(root, experiment):
             "parent_ledger": meta["compute_ledger"], "parent_report": report,
             "file_sha256": {k: sha256_file(p) for k, p in files.items()},
             "math_data": {"rl": ancestor_data}, "math_train_sha256": data_hash,
+            **({"completed_math_references": references} if references else {}),
             "costs": budget(experiment, meta["compute_ledger"]["train_flops"]), "started_unix": started}
 
 

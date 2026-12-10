@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 [[ -n ${repo_dir:-} && -f "$repo_dir/scripts/exp86_87_math_refinement.py" ]] || {
-    echo "Missing Exp86/87 repository or checker" >&2; exit 1;
+    echo "Missing final-math refinement repository or checker" >&2; exit 1;
 }
 cd "$repo_dir"
 export NANOCHAT_BASE_DIR="/scratch/$USER/nanochat"
@@ -10,6 +10,7 @@ source "$HOME/projects/CS433-project2-LLM/.venv/bin/activate"
 case "$experiment" in
     86) tag=d12_exp86_exp84_math_rl_2p5m; parent_tag=d12_exp84_exp83control_code_rl_2p5m ;;
     87) tag=d12_exp87_exp83control_math_rl_2p5m; parent_tag=d12_exp83_control_code_rl_5m ;;
+    88) tag=d12_exp88_exp85_math_rl_2p5m; parent_tag=d12_exp85_exp83control_code_rl_7p5m ;;
     *) echo "Unsupported experiment: $experiment" >&2; exit 2 ;;
 esac
 mkdir -p results

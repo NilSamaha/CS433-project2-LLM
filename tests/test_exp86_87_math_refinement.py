@@ -56,7 +56,7 @@ class RefinementTests(unittest.TestCase):
         return meta, report(score / 100, total)
 
     def test_resolves_actual_steps_independently_and_matches_official_ledger(self):
-        for exp, step in (("86", 43), ("87", 139)):
+        for exp, step in (("86", 43), ("87", 139), ("88", 217)):
             meta, official = self.parent(exp, step)
             with patch.object(ref, "stage_check"), patch.object(ref, "check_manifest_fingerprints"), \
                  patch.object(ref, "official_result", return_value=official):
@@ -153,13 +153,51 @@ class RefinementTests(unittest.TestCase):
                 ref.finish(self.root, "86")
 
     def test_spooled_wrappers(self):
-        for exp, label in ((86, "exp84"), (87, "exp83control")):
+        for exp, label in ((86, "exp84"), (87, "exp83control"), (88, "exp85")):
             path = self.root / f"slurm-{exp}"
             shutil.copyfile(ROOT / f"runs/exp{exp}_{label}_math_rl_2p5m.sh", path)
             env = dict(os.environ, SLURM_SUBMIT_DIR=str(ROOT), EXP86_87_PATH_CHECK_ONLY="1")
             result = subprocess.run(["bash", str(path)], env=env, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(result.stdout.strip(), str(ROOT))
+
+    def test_exp88_reuses_identical_final_math_target_after_completed_7p5m_code(self):
+        tag, parent, code_target, score, fraction = ref.EXPERIMENTS["88"]
+        self.assertEqual(ref.TOKENS, 2_500_000)
+        self.assertEqual(code_target, 7_500_000)
+        self.assertEqual(parent, "d12_exp85_exp83control_code_rl_7p5m")
+        self.assertEqual((score, fraction), (38.8655, 70.1660))
+        self.assertEqual(tag, "d12_exp88_exp85_math_rl_2p5m")
+
+    def test_exp88_startup_records_resolved_parent_and_budget(self):
+        parent, official = self.parent("88", 217)
+        tokenizer = self.root / "tokenizer/tokenizer.pkl"
+        tokenizer.parent.mkdir()
+        tokenizer.write_bytes(b"tokenizer")
+        paths = tuple(self.root / str(i) for i in range(5))
+        manifest = {"spec": ref.rl.PROBLEM_SOURCES["gsm8k"], "fingerprint": "gsm",
+                    "decontamination": {"exclude": ref.exclude_signature(ref.rl.excluded_problems("gsm8k"))}}
+        with patch.object(ref, "outputs", return_value=paths), \
+             patch.object(ref, "parent_check", return_value=(217, parent, official)), \
+             patch.object(ref, "completed_math_references", return_value={"86": "verified", "87": "verified"}), \
+             patch.object(ref, "read_manifest", return_value=manifest), \
+             patch.object(ref, "prepared_jsonl_hash", return_value="prepared-sha"):
+            audit = ref.preflight(self.root, "88")
+        self.assertEqual(audit["parent"], "rl:d12_exp85_exp83control_code_rl_7p5m:217")
+        self.assertEqual(audit["parent_uid"], "parent-88")
+        self.assertEqual(audit["math_data"], {"rl": {"gsm8k": "gsm"}})
+        self.assertLess(audit["costs"]["guarded_total"], 3e18)
+
+    def test_completed_reference_results_require_original_reported_outcomes(self):
+        reports = {ref.EXPERIMENTS[e][0]: report(s / 100, f / 100 * 3e18)
+                   for e, s, f in (("86", 41.1561, 70.0768), ("87", 39.3102, 70.1661))}
+        with patch.object(ref, "official_result", side_effect=lambda tag, *a: reports[tag]):
+            self.assertEqual(set(ref.completed_math_references()), {"86", "87"})
+            for item in reports[ref.EXPERIMENTS["87"][0]]["summary"]["subsets"].values():
+                item["accuracy"] = .1
+            reports[ref.EXPERIMENTS["87"][0]]["summary"]["final_score"] = .1
+            with self.assertRaisesRegex(ValueError, "Exp87 official outcome"):
+                ref.completed_math_references()
 
 
 if __name__ == "__main__":

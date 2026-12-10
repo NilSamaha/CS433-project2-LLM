@@ -107,6 +107,7 @@ class CapturingLM(MeteredLM):
                                (INFERENCE_TOKENS_PER_PROBLEM - len(prompt)) // num_samples))
             self.captures[key] = {
                 "raw_response": self.decode(ids), "prompt_tokens": len(prompt),
+                "prompt_token_ids": list(prompt), "decoded_prompt": self.decode(prompt),
                 "generated_tokens": len(ids), "generation_limit": limit,
                 "termination": ("no_generation_capacity" if limit == 0 else
                                 "limit_reached" if len(ids) >= limit else "terminal_before_limit"),

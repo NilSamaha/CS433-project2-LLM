@@ -1,4 +1,4 @@
-"""Matched final 2.5M math-RL stages (Exp86–88); no parent steps are assumed."""
+"""Matched RL refinements (Exp86–88, Exp93/94); no parent steps are assumed."""
 
 import argparse
 from contextlib import redirect_stdout
@@ -22,7 +22,13 @@ EXPERIMENTS = {
     "86": ("d12_exp86_exp84_math_rl_2p5m", "d12_exp84_exp83control_code_rl_2p5m", 2_500_000, 38.7957, 69.9900),
     "87": ("d12_exp87_exp83control_math_rl_2p5m", "d12_exp83_control_code_rl_5m", 5_000_000, 38.7594, 70.0781),
     "88": ("d12_exp88_exp85_math_rl_2p5m", "d12_exp85_exp83control_code_rl_7p5m", 7_500_000, 38.8655, 70.1660),
+    "93": ("d12_exp93_exp86_code_rl_1m", "d12_exp86_exp84_math_rl_2p5m", 2_500_000, 41.1561, 70.0768),
+    "94": ("d12_exp94_exp86_math_rl_1m", "d12_exp86_exp84_math_rl_2p5m", 2_500_000, 41.1561, 70.0768),
 }
+
+
+def refinement(experiment):
+    return ('code', 1_000_000) if experiment == '93' else ('math', 1_000_000 if experiment == '94' else TOKENS)
 
 
 def validate_report(report, total=None):
@@ -58,8 +64,9 @@ def validate_child(meta, parent, parent_id, domain, target):
     return last
 
 
-def budget(experiment, parent_total=None):
-    planned = stage_cost({"stage": "rl", "math_tokens": TOKENS}, build_model({}))[1]
+def budget(experiment, parent_total=None, observed_cost=None):
+    domain, tokens = refinement(experiment)
+    planned = stage_cost({"stage": "rl", f"{domain}_tokens": tokens}, build_model({}))[1]
     if parent_total is None and Path(f"results/{EXPERIMENTS[experiment][1]}.json").exists():
         parent_report = official_result(EXPERIMENTS[experiment][1], "rl")
         validate_report(parent_report)
@@ -67,11 +74,11 @@ def budget(experiment, parent_total=None):
     # Math-RL observation from the same base/SFT lineage is a runtime guard only.
     sft = Path(f"results/{TAGS['Exp83Control'][0]}.json")
     observed = None
-    if sft.exists():
-        observed = (PARENT_COST - official_result(TAGS["Exp83Control"][0], "sft", 50)["budget"]["total_flops"]) * TOKENS / 30e6
+    if sft.exists() and domain == 'math':
+        observed = (PARENT_COST - official_result(TAGS["Exp83Control"][0], "sft", 50)["budget"]["total_flops"]) * tokens / 30e6
         if observed <= 0:
             raise ValueError("Invalid observed math-RL reference cost")
-    guard = 1.2 * max(planned, observed or 0)
+    guard = 1.2 * max(planned, observed or 0, observed_cost or 0)
     if parent_total is None:
         return {"planned_increment": planned, "guarded_increment": guard,
                 "approximate_total_budget_percent": EXPERIMENTS[experiment][4] + 100 * planned / 3e18,
@@ -90,6 +97,11 @@ def outputs(root, experiment):
 
 def parent_check(root, experiment):
     root = Path(root)
+    if experiment in ('93','94'):
+        from scripts.exp90_91_mixture_transfer import reference_chain
+        _, metas, report = reference_chain(root)
+        meta = metas[-1]
+        return meta['compute_ledger']['stages'][-1]['step'], meta, report
     _, tag, target, score, fraction = EXPERIMENTS[experiment]
     for kind in ("sft", "math"):
         stage_check(root, "results/exp83_sft_feasibility.json", "Exp83Control", kind)
@@ -131,6 +143,25 @@ def preflight(root, experiment):
             raise FileExistsError(f"Existing output: {path}")
     references = completed_math_references() if experiment == "88" else {}
     step, meta, report = parent_check(root, experiment)
+    if experiment in ('93','94'):
+        from scripts.exp90_91_mixture_transfer import data_checks, provenance
+        domain, tokens = refinement(experiment)
+        expected_sources = set(rl.SOURCES[domain])
+        ancestor = next(s for s in reversed(meta['compute_ledger']['stages'])
+                        if set(s.get('data',{}).get('rl',{})) == expected_sources)
+        evidence, frozen = data_checks(root,[ancestor])
+        folder = root/'chatrl_checkpoints'/EXPERIMENTS[experiment][1]
+        for path in (folder/f'model_{step:06d}.pt', folder/f'meta_{step:06d}.json',root/'tokenizer/tokenizer.pkl'):
+            if not path.is_file() or not path.stat().st_size:
+                raise ValueError('Missing or empty refinement parent/tokenizer')
+            frozen[str(path)] = sha256_file(path)
+        observed = max(s['flops']/s[f'{domain}_tokens']*tokens for s in meta['compute_ledger']['stages']
+                       if s.get(f'{domain}_tokens',0)>0)
+        return {'parent':f'rl:{EXPERIMENTS[experiment][1]}:{step}', 'parent_step':step,
+            'parent_uid':meta['compute_ledger']['stages'][-1]['uid'],'parent_ledger':meta['compute_ledger'],
+            'parent_report':report,'rl_data':ancestor['data'],'frozen_sha256':frozen,
+            'provenance':provenance(),'manifests':evidence,
+            'costs':budget(experiment,meta['compute_ledger']['train_flops'],observed),'started_unix':started}
     # Verify the same permitted fixed GSM8K problem definition/exclusions as chat_rl.
     manifest = read_manifest("gsm8k", "rl")
     if (manifest["spec"] != rl.PROBLEM_SOURCES["gsm8k"] or
@@ -160,21 +191,25 @@ def finish(root, experiment):
     if metrics_path.exists():
         raise FileExistsError(metrics_path)
     audit = json.loads(audit_path.read_text())
+    if experiment in ('93','94'):
+        from scripts.exp90_91_mixture_transfer import frozen_check
+        frozen_check(audit)
     parent_step, parent, parent_report = parent_check(root, experiment)
     if parent_step != audit["parent_step"] or parent["compute_ledger"] != audit["parent_ledger"] or parent_report != audit["parent_report"]:
         raise ValueError("Parent changed since startup")
     step, meta = checkpoint(Path(root), "rl", EXPERIMENTS[experiment][0])
-    last = validate_child(meta, parent, audit["parent"], "math", TOKENS)
-    if last["data"] != audit["math_data"]:
-        raise ValueError("New math-RL data fingerprints differ")
+    domain, tokens = refinement(experiment)
+    last = validate_child(meta, parent, audit["parent"], domain, tokens)
+    if last["data"] != audit['rl_data' if experiment in ('93','94') else 'math_data']:
+        raise ValueError("New RL data fingerprints differ")
     report = official_result(EXPERIMENTS[experiment][0], "rl")
     validate_report(report, meta["compute_ledger"]["train_flops"])
     records = [{"step": int(a), "reward_rounded": float(b), "elapsed_seconds_rounded": int(c)}
-               for a, b, c in re.findall(r"Step (\d+) \| math \| mean reward ([\d.]+).*?tokens \| (\d+)s", log_path.read_text())]
+               for a, b, c in re.findall(r"Step (\d+) \| "+domain+r" \| mean reward ([\d.]+).*?tokens \| (\d+)s", log_path.read_text())]
     if not records or [r["step"] for r in records] != list(range(1, step + 1)):
         raise ValueError("Incomplete math-RL reward/update log")
-    metrics = {"parent": audit["parent"], "parent_uid": audit["parent_uid"], "target_math_tokens": TOKENS,
-               "realized_math_tokens": last["math_tokens"], "optimizer_updates": step,
+    metrics = {"parent": audit["parent"], "parent_uid": audit["parent_uid"], f"target_{domain}_tokens": tokens,
+               f"realized_{domain}_tokens": last[f"{domain}_tokens"], "optimizer_updates": step,
                "new_rl_flops": last["flops"], "cumulative_flops": meta["compute_ledger"]["train_flops"],
                "training_reward_updates": records,
                "training_seconds_through_last_update_rounded": records[-1]["elapsed_seconds_rounded"],
@@ -196,6 +231,8 @@ def main():
     parser.add_argument("--experiment", choices=tuple(EXPERIMENTS), required=True)
     parser.add_argument("--base-dir", type=Path)
     args = parser.parse_args()
+    if args.experiment in ('93','94') and sys.flags.optimize:
+        raise ValueError('Mandatory checks require assertions enabled')
     if args.mode == "budget":
         print(json.dumps(budget(args.experiment), indent=2))
         return

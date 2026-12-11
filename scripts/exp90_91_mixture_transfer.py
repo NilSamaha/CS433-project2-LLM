@@ -42,6 +42,9 @@ EXPERIMENTS = {
     '92': {'base': 'd12_exp92_seed123_6000_base', 'slug': 'seed123_6000', 'steps': 6000,
            'mixture': {'finemath': .3, 'codeparrot': .7},
            'mixture_file': 'configs/mixtures/exp20_code_heavy.json'},
+    '95': {'base': REFERENCE_BASE, 'slug': 'exp82_wd75', 'warmdown_ratio': .75,
+           'mixture': {'finemath': .3, 'codeparrot': .7},
+           'mixture_file': 'configs/mixtures/exp20_code_heavy.json'},
 }
 KINDS = ('sft', 'math', 'code', 'final_math')
 TARGETS = (None, ('math', 30_000_000), ('code', 2_500_000), ('math', 2_500_000))
@@ -60,6 +63,10 @@ REPO = Path(__file__).resolve().parents[1]
 
 def base_step(experiment):
     return EXPERIMENTS[experiment].get('steps', 5040)
+
+
+def sft_args(experiment):
+    return SFT_ARGS | {'warmdown_ratio': EXPERIMENTS[experiment].get('warmdown_ratio', .5)}
 
 
 def report_comparison(actual, reference):
@@ -197,8 +204,10 @@ def reference_chain(root):
         if resolved.get(key) is None:
             resolved[key] = metas[0]['user_config'][key]
     resolved['max_seq_len'] = metas[1]['max_seq_len']
-    if any(resolved.get(k) != v for k, v in SFT_ARGS.items()):
-        raise ValueError('Resolved Exp83Control SFT configuration differs from matched recipe')
+    differences = {k: {'observed': resolved.get(k), 'expected': v}
+                   for k,v in SFT_ARGS.items() if resolved.get(k) != v}
+    if differences:
+        raise ValueError(f'Resolved Exp83Control SFT configuration differs from matched recipe: {differences}')
     return plan, metas, report
 
 
@@ -363,7 +372,7 @@ def preflight(root, experiment):
         frozen[name] = sha256_file(name)
     frozen[spec['mixture_file']] = sha256_file(spec['mixture_file'])
     context = {}
-    for tag in (() if experiment == '92' else
+    for tag in (() if experiment in ('92','95') else
                 ('d12_exp89_exp48_control_sft50', 'd12_exp89_exp48_math_rl_30m', 'd12_exp89_exp48_code_rl_7p5m')):
         path = Path(f'results/{tag}.json')
         if path.exists():
@@ -394,6 +403,13 @@ def preflight(root, experiment):
         audit['reference_stage_reports'] = initial['reference_stage_reports']
         audit['limitations'] = ['Same recorded seed/configuration; longer pretraining changes its LR/momentum/weight-decay trajectory and dataset exposure.',
                                'SFT equality uses the validated reconstructed Control inventory where historical consumed tensor hashes are absent.']
+    if experiment == '95':
+        from scripts.exp92_pretraining import stage_reports
+        audit['reference_stage_reports'] = stage_reports(reference)
+        audit['verified_reference_warmdown_ratio'] = reference[1]['user_config']['warmdown_ratio']
+        audit['sft_args'] = sft_args(experiment)
+        audit['limitations'] = ['Only SFT warmdown ratio changes from verified .50 to .75; later RL trajectories/costs can differ.',
+                               'SFT data equality uses the reconstructed validated Control inventory where historical consumed hashes are absent.']
     return audit
 
 
@@ -408,7 +424,7 @@ def frozen_check(audit):
         raise ValueError('Assertions must be enabled')
 
 
-def compare_sft(audit, actual):
+def compare_sft(audit, actual, warmdown_ratio=.5):
     compare_prefix(audit['expected_prefix'], actual)
     expected_optimizer = audit['optimizer_preflight']
     if (actual['schedule_iterations'] != 50 or actual['stop_iterations'] != 50 or
@@ -417,7 +433,7 @@ def compare_sft(audit, actual):
         raise ValueError('SFT optimizer or schedule differs from reference recipe')
     for k, step in enumerate(actual['steps'], 1):
         progress = min((k*16+1)/800, 1.)  # same one-microbatch prefetch as Control
-        multiplier = 1. if progress <= .5 else 2*(1-progress)
+        multiplier = 1. if progress <= 1-warmdown_ratio else (1-progress)/warmdown_ratio
         if (step['step'] != k or not math.isclose(step['applied_lr_multiplier'], multiplier, abs_tol=1e-12) or
                 not math.isclose(step['muon_momentum'], .85+.1*min((k-1)/300,1), abs_tol=1e-12) or
                 len(step['applied_group_lrs']) != len(actual['initial_lrs']) or
@@ -451,9 +467,9 @@ def verify_stage(root, experiment, index):
                 not math.isclose(ledger['train_flops'], parent['compute_ledger']['train_flops']+last['flops'], rel_tol=1e-12)):
             raise ValueError('SFT inherited ancestry, UID or FLOPs changed')
         user = meta['user_config']
-        expected = SFT_ARGS | {'source':'base', 'model_tag':parent_tag, 'model_step':parent_step,
+        expected = sft_args(experiment) | {'source':'base', 'model_tag':parent_tag, 'model_step':parent_step,
             'output_tag':tag, 'load_optimizer':1, 'require_optimizer_state':1,
-            'replicate_exp83_control':True, 'token_balanced_plan':PLAN,
+            'replicate_exp83_control':experiment != '95', 'token_balanced_plan':PLAN,
             'prefix_audit_output':str(prefix_path(experiment))}
         if any(user.get(k) != v for k,v in expected.items()) or meta['token_balanced'] != audit['reference_token_balanced']:
             raise ValueError('SFT configuration, saved optimizer requirement or inventory changed')
@@ -462,7 +478,7 @@ def verify_stage(root, experiment, index):
                 last.get('token_balanced') != audit['reference_token_balanced']):
             raise ValueError('SFT ledger data, slots or packed inventory differs')
         actual = read(prefix_path(experiment))
-        compare_sft(audit, actual)
+        compare_sft(audit, actual, sft_args(experiment)['warmdown_ratio'])
         if meta['sft_prefix_audit'] != {k:v for k,v in actual.items() if k in meta['sft_prefix_audit']}:
             raise ValueError('Saved metadata and consumed SFT audit differ')
         optimizer = Path(root)/'chatsft_checkpoints'/tag/'optim_000050_rank0.pt'
@@ -563,8 +579,9 @@ def finish_stage(root, experiment, index):
         'subsets':{name:{'accuracy':value['accuracy'], 'parent_accuracy':parent_report['summary']['subsets'][name]['accuracy'] if parent_report else None,
                         'change_points':100*(value['accuracy']-parent_report['summary']['subsets'][name]['accuracy']) if parent_report else None}
                    for name,value in report['summary']['subsets'].items()}}
-    if experiment == '92':
+    if experiment in ('92','95'):
         metrics['comparison_to_exp86'] = report_comparison(report, read(audit_path(experiment))['reference_stage_reports'][index+1])
+    if experiment == '92':
         metrics['pipeline_wall_seconds_including_startup'] = time.time()-read('results/exp92.pretraining.startup.json')['started_unix']
     with path.open('x') as stream:
         json.dump(metrics,stream,indent=2)

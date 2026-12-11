@@ -52,7 +52,7 @@ class MixtureTransferTests(unittest.TestCase):
         return {'step':steps,'model_config':asdict(transfer.build_model({}).config),
             'user_config':user,'mixture':spec['mixture'],'compute_ledger':{'stages':[stage],'train_flops':stage['flops']}}
 
-    def prefix(self):
+    def prefix(self, warmdown_ratio=.5):
         tokenizer=FixtureTokenizer()
         conversation={'messages':[{'role':'user','content':'p'},{'role':'assistant','content':'a'}]}
         tasks={s:[conversation] for s in ('gsm8k','mbpp','tinygsm','smoltalk')}
@@ -68,7 +68,7 @@ class MixtureTransferTests(unittest.TestCase):
                 step=(micro+1)//16
                 # Explicit reference schedule checkpoints include the prefetch offset.
                 progress=min((step*16+1)/800,1.)
-                multiplier=1 if step<25 else 2*(1-progress)
+                multiplier=1 if progress<=1-warmdown_ratio else (1-progress)/warmdown_ratio
                 momentum=.85+(step-1)/300*.1
                 audit.record_applied_lr(step,multiplier,momentum,
                     [{'lr':v*multiplier} for v in audit.initial_lrs],max(0,2*(1-step/50)) if step>=25 else 1)
@@ -78,7 +78,7 @@ class MixtureTransferTests(unittest.TestCase):
 
     def chain(self,experiment):
         base=self.base(experiment)
-        expected,actual=self.prefix()
+        expected,actual=self.prefix(transfer.sft_args(experiment)['warmdown_ratio'])
         audit={'parent_metadata':base,'parent_ledger':base['compute_ledger'],'expected_prefix':expected,
                'optimizer_preflight':{'initial_lrs':actual['initial_lrs'],'optimizer_kinds':actual['optimizer_kinds']},
                'costs':transfer.budget(),'reference_token_balanced':{'rows_sha256':'reference'},
@@ -97,9 +97,9 @@ class MixtureTransferTests(unittest.TestCase):
             if i==0:
                 stage.update(tokens=50*512*1024,data={'sft':{'gsm8k':'g','mbpp':'m','tinygsm':'t','smoltalk':'s'}},
                              token_balanced=audit['reference_token_balanced'])
-                user=transfer.SFT_ARGS|{'source':'base','model_tag':parent_tag,'model_step':parent_step,
+                user=transfer.sft_args(experiment)|{'source':'base','model_tag':parent_tag,'model_step':parent_step,
                     'output_tag':tag,'load_optimizer':1,'require_optimizer_state':1,
-                    'replicate_exp83_control':True,'token_balanced_plan':transfer.PLAN,
+                    'replicate_exp83_control':experiment!='95','token_balanced_plan':transfer.PLAN,
                     'prefix_audit_output':str(transfer.prefix_path(experiment))}
                 meta.update(user_config=user,token_balanced=audit['reference_token_balanced'],sft_prefix_audit=actual,val_bpb=.5)
                 optimizer=self.root/'chatsft_checkpoints'/tag/'optim_000050_rank0.pt'
@@ -123,7 +123,7 @@ class MixtureTransferTests(unittest.TestCase):
                 patch.object(transfer,'official_result',side_effect=lambda tag,*args:report(.4,metas[tag][1]['compute_ledger']['train_flops'])))
 
     def test_both_designated_bases_and_three_rl_targets(self):
-        self.assertEqual(set(transfer.EXPERIMENTS),{'90','91','92'})
+        self.assertEqual(set(transfer.EXPERIMENTS),{'90','91','92','95'})
         self.assertEqual(transfer.TARGETS[1:],(('math',30_000_000),('code',2_500_000),('math',2_500_000)))
         for experiment in transfer.EXPERIMENTS:
             with self.subTest(experiment=experiment):
@@ -386,7 +386,8 @@ class MixtureRunnerTests(unittest.TestCase):
             (repo/'scripts/exp90_91_mixture_transfer.py').write_text('# fixture')
             common=repo/'runs/exp90_91_mixture_transfer_common.sh'
             shutil.copyfile(ROOT/'runs'/common.name,common)
-            wrapper=f'exp{experiment}_{"exp21" if experiment=="90" else "exp05"}_exp86_recipe.sh'
+            label={'90':'exp21','91':'exp05','95':'exp82_wd75'}[experiment]
+            wrapper=f'exp{experiment}_{label}_exp86_recipe.sh'
             spool=root/'slurm_script';shutil.copyfile(ROOT/'runs'/wrapper,spool)
             binaries=root/'bin';binaries.mkdir();log=root/'commands.jsonl'
             python=binaries/'python'

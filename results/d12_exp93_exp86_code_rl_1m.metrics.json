@@ -1,0 +1,143 @@
+{
+  "parent": "rl:d12_exp86_exp84_math_rl_2p5m:67",
+  "parent_uid": "b502593dd4eb42debf13a418908546dd",
+  "target_code_tokens": 1000000,
+  "realized_code_tokens": 1018273.0,
+  "optimizer_updates": 21,
+  "new_rl_flops": 1089709012531632.0,
+  "cumulative_flops": 2.1033947948289672e+18,
+  "training_reward_updates": [
+    {
+      "step": 1,
+      "reward_rounded": 0.281,
+      "elapsed_seconds_rounded": 50
+    },
+    {
+      "step": 2,
+      "reward_rounded": 0.363,
+      "elapsed_seconds_rounded": 60
+    },
+    {
+      "step": 3,
+      "reward_rounded": 0.25,
+      "elapsed_seconds_rounded": 69
+    },
+    {
+      "step": 4,
+      "reward_rounded": 0.254,
+      "elapsed_seconds_rounded": 81
+    },
+    {
+      "step": 5,
+      "reward_rounded": 0.145,
+      "elapsed_seconds_rounded": 91
+    },
+    {
+      "step": 6,
+      "reward_rounded": 0.242,
+      "elapsed_seconds_rounded": 100
+    },
+    {
+      "step": 7,
+      "reward_rounded": 0.168,
+      "elapsed_seconds_rounded": 110
+    },
+    {
+      "step": 8,
+      "reward_rounded": 0.121,
+      "elapsed_seconds_rounded": 124
+    },
+    {
+      "step": 9,
+      "reward_rounded": 0.086,
+      "elapsed_seconds_rounded": 134
+    },
+    {
+      "step": 10,
+      "reward_rounded": 0.246,
+      "elapsed_seconds_rounded": 143
+    },
+    {
+      "step": 11,
+      "reward_rounded": 0.125,
+      "elapsed_seconds_rounded": 153
+    },
+    {
+      "step": 12,
+      "reward_rounded": 0.223,
+      "elapsed_seconds_rounded": 163
+    },
+    {
+      "step": 13,
+      "reward_rounded": 0.316,
+      "elapsed_seconds_rounded": 173
+    },
+    {
+      "step": 14,
+      "reward_rounded": 0.219,
+      "elapsed_seconds_rounded": 183
+    },
+    {
+      "step": 15,
+      "reward_rounded": 0.066,
+      "elapsed_seconds_rounded": 193
+    },
+    {
+      "step": 16,
+      "reward_rounded": 0.18,
+      "elapsed_seconds_rounded": 207
+    },
+    {
+      "step": 17,
+      "reward_rounded": 0.246,
+      "elapsed_seconds_rounded": 216
+    },
+    {
+      "step": 18,
+      "reward_rounded": 0.172,
+      "elapsed_seconds_rounded": 230
+    },
+    {
+      "step": 19,
+      "reward_rounded": 0.156,
+      "elapsed_seconds_rounded": 243
+    },
+    {
+      "step": 20,
+      "reward_rounded": 0.367,
+      "elapsed_seconds_rounded": 253
+    },
+    {
+      "step": 21,
+      "reward_rounded": 0.16,
+      "elapsed_seconds_rounded": 265
+    }
+  ],
+  "training_seconds_through_last_update_rounded": 265,
+  "wall_seconds_including_preflight_and_evaluation": 330.16345596313477,
+  "parent_score": 0.4115613553113553,
+  "final_score": 0.39791274201988486,
+  "score_change_points": -1.3648613291470435,
+  "subsets": {
+    "math/arithmetic": {
+      "parent_accuracy": 0.77,
+      "accuracy": 0.76,
+      "change_points": -1.0000000000000009
+    },
+    "math/gsm8k_easy": {
+      "parent_accuracy": 0.3333333333333333,
+      "accuracy": 0.3197278911564626,
+      "change_points": -1.3605442176870708
+    },
+    "code/python_math": {
+      "parent_accuracy": 0.455,
+      "accuracy": 0.435,
+      "change_points": -2.0000000000000018
+    },
+    "code/mbpp_easy": {
+      "parent_accuracy": 0.08791208791208792,
+      "accuracy": 0.07692307692307693,
+      "change_points": -1.0989010989010992
+    }
+  }
+}

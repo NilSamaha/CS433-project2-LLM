@@ -1,0 +1,71 @@
+{
+  "checkpoint": "sft:d12_exp95_exp82_wd75_control_sft50:50",
+  "checkpoint_uid": "c2c5cc84c4be4e46bbf0d6cb502d41bf",
+  "parent": "base:d12_exp82_seed123_base:5040",
+  "optimizer_updates": 50,
+  "realized_tokens": {
+    "tokens": 26214400
+  },
+  "new_stage_flops": 2.02860612550656e+16,
+  "rollout_flops": null,
+  "cumulative_flops": 2.065121035765678e+18,
+  "budget_fraction": 0.6883736785885594,
+  "validation_bpb": 0.49334225219938976,
+  "minimum_validation_bpb": 0.4933,
+  "training_reward_updates": [],
+  "training_reward_precision": "Fixed logger step means rounded to three decimals",
+  "training_seconds_rounded": 134.4,
+  "wall_seconds_including_evaluation": 335.8099491596222,
+  "score": 0.17873822605965461,
+  "parent_score": null,
+  "score_change_points": null,
+  "subsets": {
+    "code/mbpp_easy": {
+      "accuracy": 0.08791208791208792,
+      "parent_accuracy": null,
+      "change_points": null
+    },
+    "code/python_math": {
+      "accuracy": 0.29,
+      "parent_accuracy": null,
+      "change_points": null
+    },
+    "math/arithmetic": {
+      "accuracy": 0.235,
+      "parent_accuracy": null,
+      "change_points": null
+    },
+    "math/gsm8k_easy": {
+      "accuracy": 0.10204081632653061,
+      "parent_accuracy": null,
+      "change_points": null
+    }
+  },
+  "comparison_to_exp86": {
+    "reference_model": "sft:d12_exp83_control_sft50:50",
+    "reference_score": 0.17703819989534275,
+    "score_change_points": 0.1700026164311863,
+    "subsets": {
+      "code/mbpp_easy": {
+        "reference_accuracy": 0.0989010989010989,
+        "accuracy": 0.08791208791208792,
+        "change_points": -1.0989010989010977
+      },
+      "code/python_math": {
+        "reference_accuracy": 0.3,
+        "accuracy": 0.29,
+        "change_points": -1.0000000000000009
+      },
+      "math/arithmetic": {
+        "reference_accuracy": 0.18,
+        "accuracy": 0.235,
+        "change_points": 5.499999999999999
+      },
+      "math/gsm8k_easy": {
+        "reference_accuracy": 0.1292517006802721,
+        "accuracy": 0.10204081632653061,
+        "change_points": -2.72108843537415
+      }
+    }
+  }
+}

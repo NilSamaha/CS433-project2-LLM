@@ -1,0 +1,173 @@
+{
+  "parent": "rl:d12_exp86_exp84_math_rl_2p5m:67",
+  "parent_uid": "b502593dd4eb42debf13a418908546dd",
+  "target_math_tokens": 1000000,
+  "realized_math_tokens": 1012384.0,
+  "optimizer_updates": 27,
+  "new_rl_flops": 1042271100198816.0,
+  "cumulative_flops": 2.1033473569166344e+18,
+  "training_reward_updates": [
+    {
+      "step": 1,
+      "reward_rounded": 0.246,
+      "elapsed_seconds_rounded": 25
+    },
+    {
+      "step": 2,
+      "reward_rounded": 0.316,
+      "elapsed_seconds_rounded": 28
+    },
+    {
+      "step": 3,
+      "reward_rounded": 0.293,
+      "elapsed_seconds_rounded": 31
+    },
+    {
+      "step": 4,
+      "reward_rounded": 0.285,
+      "elapsed_seconds_rounded": 33
+    },
+    {
+      "step": 5,
+      "reward_rounded": 0.27,
+      "elapsed_seconds_rounded": 36
+    },
+    {
+      "step": 6,
+      "reward_rounded": 0.27,
+      "elapsed_seconds_rounded": 38
+    },
+    {
+      "step": 7,
+      "reward_rounded": 0.281,
+      "elapsed_seconds_rounded": 41
+    },
+    {
+      "step": 8,
+      "reward_rounded": 0.203,
+      "elapsed_seconds_rounded": 45
+    },
+    {
+      "step": 9,
+      "reward_rounded": 0.16,
+      "elapsed_seconds_rounded": 48
+    },
+    {
+      "step": 10,
+      "reward_rounded": 0.074,
+      "elapsed_seconds_rounded": 51
+    },
+    {
+      "step": 11,
+      "reward_rounded": 0.141,
+      "elapsed_seconds_rounded": 54
+    },
+    {
+      "step": 12,
+      "reward_rounded": 0.234,
+      "elapsed_seconds_rounded": 56
+    },
+    {
+      "step": 13,
+      "reward_rounded": 0.156,
+      "elapsed_seconds_rounded": 59
+    },
+    {
+      "step": 14,
+      "reward_rounded": 0.152,
+      "elapsed_seconds_rounded": 62
+    },
+    {
+      "step": 15,
+      "reward_rounded": 0.324,
+      "elapsed_seconds_rounded": 64
+    },
+    {
+      "step": 16,
+      "reward_rounded": 0.23,
+      "elapsed_seconds_rounded": 67
+    },
+    {
+      "step": 17,
+      "reward_rounded": 0.164,
+      "elapsed_seconds_rounded": 70
+    },
+    {
+      "step": 18,
+      "reward_rounded": 0.43,
+      "elapsed_seconds_rounded": 74
+    },
+    {
+      "step": 19,
+      "reward_rounded": 0.16,
+      "elapsed_seconds_rounded": 76
+    },
+    {
+      "step": 20,
+      "reward_rounded": 0.148,
+      "elapsed_seconds_rounded": 78
+    },
+    {
+      "step": 21,
+      "reward_rounded": 0.203,
+      "elapsed_seconds_rounded": 82
+    },
+    {
+      "step": 22,
+      "reward_rounded": 0.27,
+      "elapsed_seconds_rounded": 85
+    },
+    {
+      "step": 23,
+      "reward_rounded": 0.246,
+      "elapsed_seconds_rounded": 87
+    },
+    {
+      "step": 24,
+      "reward_rounded": 0.156,
+      "elapsed_seconds_rounded": 90
+    },
+    {
+      "step": 25,
+      "reward_rounded": 0.18,
+      "elapsed_seconds_rounded": 93
+    },
+    {
+      "step": 26,
+      "reward_rounded": 0.094,
+      "elapsed_seconds_rounded": 96
+    },
+    {
+      "step": 27,
+      "reward_rounded": 0.188,
+      "elapsed_seconds_rounded": 98
+    }
+  ],
+  "training_seconds_through_last_update_rounded": 98,
+  "wall_seconds_including_preflight_and_evaluation": 146.34994387626648,
+  "parent_score": 0.4115613553113553,
+  "final_score": 0.4152099686028258,
+  "score_change_points": 0.36486132914704816,
+  "subsets": {
+    "math/arithmetic": {
+      "parent_accuracy": 0.77,
+      "accuracy": 0.775,
+      "change_points": 0.5000000000000004
+    },
+    "math/gsm8k_easy": {
+      "parent_accuracy": 0.3333333333333333,
+      "accuracy": 0.3469387755102041,
+      "change_points": 1.3605442176870763
+    },
+    "code/python_math": {
+      "parent_accuracy": 0.455,
+      "accuracy": 0.44,
+      "change_points": -1.5000000000000013
+    },
+    "code/mbpp_easy": {
+      "parent_accuracy": 0.08791208791208792,
+      "accuracy": 0.0989010989010989,
+      "change_points": 1.0989010989010977
+    }
+  }
+}

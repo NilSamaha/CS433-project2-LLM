@@ -1,0 +1,165 @@
+{
+  "parent": "base:d12_exp82_seed123_base:5040",
+  "parent_metadata": {
+    "step": 5040,
+    "val_bpb": 0.6188656964764581,
+    "model_config": {
+      "sequence_len": 1024,
+      "vocab_size": 32768,
+      "n_layer": 12,
+      "n_head": 6,
+      "n_kv_head": 6,
+      "n_embd": 768,
+      "window_pattern": "L"
+    },
+    "user_config": {
+      "run": "dummy",
+      "device_type": "",
+      "fp8": false,
+      "fp8_recipe": "tensorwise",
+      "mixture": "configs/mixtures/exp20_code_heavy.json",
+      "mixture_schedule": null,
+      "mixture_max_deviation": 0.02,
+      "log_packed_source_tokens": true,
+      "depth": 12,
+      "aspect_ratio": 64,
+      "head_dim": 128,
+      "max_seq_len": 1024,
+      "window_pattern": "L",
+      "init_from": null,
+      "init_seed": 123,
+      "num_iterations": 5040,
+      "device_batch_size": 32,
+      "batch_size": 512,
+      "embedding_lr": 0.3,
+      "unembedding_lr": 0.008,
+      "weight_decay": 0.28,
+      "matrix_lr": 0.02,
+      "scalar_lr": 0.5,
+      "warmup_steps": 40,
+      "warmdown_ratio": 0.65,
+      "final_lr_frac": 0.05,
+      "resume_from_step": -1,
+      "eval_every": 250,
+      "eval_tokens": 10485760,
+      "sample_every": 2000,
+      "save_every": -1,
+      "model_tag": "d12_exp82_seed123_base"
+    },
+    "device_batch_size": 32,
+    "max_seq_len": 1024,
+    "batch_size": 512,
+    "total_batch_size": 524288,
+    "dataloader_state_dict": {
+      "sources": {
+        "finemath": {
+          "pq_idx": 1,
+          "rg_idx": 83,
+          "epoch": 4
+        },
+        "codeparrot": {
+          "pq_idx": 0,
+          "rg_idx": 87,
+          "epoch": 8
+        }
+      },
+      "tokens": {
+        "finemath": 3069098133,
+        "codeparrot": 7161245836
+      },
+      "packed_tokens": {
+        "finemath": 1367990356,
+        "codeparrot": 1274421164
+      }
+    },
+    "mixture": {
+      "finemath": 0.3,
+      "codeparrot": 0.7
+    },
+    "compute_ledger": {
+      "stages": [
+        {
+          "uid": "26afcadab00c466e93a9f4dea4ffb9be",
+          "stage": "base_train",
+          "flops": 2.0448349745106125e+18,
+          "finished_at": "2026-12-09T07:50:26+00:00",
+          "run": "dummy",
+          "model_tag": "d12_exp82_seed123_base",
+          "step": 5040,
+          "tokens": 2642411520,
+          "mixture": {
+            "finemath": 0.3,
+            "codeparrot": 0.7
+          },
+          "init_from": null,
+          "data": {
+            "pretrain": {
+              "finemath": "2cd302154afc1b83ad264cef2eab58b323314c8a9f0c9dc3f139d2a213fbd0f1",
+              "codeparrot": "22f719bf4f29a0a958f22345d932714720bfa545559d970f3c5ac4220df5fa3d"
+            }
+          }
+        }
+      ],
+      "train_flops": 2.0448349745106125e+18
+    },
+    "parent_ledger": {
+      "stages": [],
+      "train_flops": 0.0
+    },
+    "loop_state": {
+      "min_val_bpb": 0.6162180801920573,
+      "smooth_train_loss": 0.9339236854247019,
+      "total_training_time": 16796.026587486267
+    }
+  },
+  "parent_report": null,
+  "started_unix": 1797026939.289911,
+  "parent_sha256": {
+    "/scratch/samaha/nanochat/base_checkpoints/d12_exp82_seed123_base/model_005040.pt": "37bb9f6f23d90d95f62d9f2d5666cedbd491e354962f2cfb4bcda3a554b179d7",
+    "/scratch/samaha/nanochat/base_checkpoints/d12_exp82_seed123_base/meta_005040.json": "f9a1dc5c779594655d0b622f83e37c3bad637d7b48914a34a7497e8fcf8d78d7"
+  },
+  "costs": {
+    "inherited_parent": 2.0448349745106125e+18,
+    "planned_stage_flops": [
+      20286061255065600,
+      3.1340998872e+16,
+      2611749906000000.0,
+      2611749906000000.0
+    ],
+    "guarded_stage_flops": [
+      20286061255065600,
+      3.826992234740411e+16,
+      3223740375929145.5,
+      3134099887200000.0
+    ],
+    "projected_total": 2.101685534449678e+18,
+    "guarded_total": 2.1097487983762115e+18,
+    "incremental_exploration": 5.68505599390656e+16,
+    "by_stage": [
+      {
+        "kind": "sft",
+        "planned_increment": 20286061255065600,
+        "projected_cumulative": 2.065121035765678e+18,
+        "budget_percent": 68.83736785885594
+      },
+      {
+        "kind": "math",
+        "planned_increment": 3.1340998872e+16,
+        "projected_cumulative": 2.096462034637678e+18,
+        "budget_percent": 69.88206782125594
+      },
+      {
+        "kind": "code",
+        "planned_increment": 2611749906000000.0,
+        "projected_cumulative": 2.099073784543678e+18,
+        "budget_percent": 69.96912615145594
+      },
+      {
+        "kind": "final_math",
+        "planned_increment": 2611749906000000.0,
+        "projected_cumulative": 2.1016855344496778e+18,
+        "budget_percent": 70.05618448165592
+      }
+    ]
+  }
+}

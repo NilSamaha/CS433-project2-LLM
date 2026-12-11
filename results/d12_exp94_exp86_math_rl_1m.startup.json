@@ -1,0 +1,443 @@
+{
+  "parent": "rl:d12_exp86_exp84_math_rl_2p5m:67",
+  "parent_step": 67,
+  "parent_uid": "b502593dd4eb42debf13a418908546dd",
+  "parent_ledger": {
+    "stages": [
+      {
+        "uid": "26afcadab00c466e93a9f4dea4ffb9be",
+        "stage": "base_train",
+        "flops": 2.0448349745106125e+18,
+        "finished_at": "2026-12-09T07:50:26+00:00",
+        "run": "dummy",
+        "model_tag": "d12_exp82_seed123_base",
+        "step": 5040,
+        "tokens": 2642411520,
+        "mixture": {
+          "finemath": 0.3,
+          "codeparrot": 0.7
+        },
+        "init_from": null,
+        "data": {
+          "pretrain": {
+            "finemath": "2cd302154afc1b83ad264cef2eab58b323314c8a9f0c9dc3f139d2a213fbd0f1",
+            "codeparrot": "22f719bf4f29a0a958f22345d932714720bfa545559d970f3c5ac4220df5fa3d"
+          }
+        }
+      },
+      {
+        "uid": "c44a3bc0d33b46468d5be12d64d1bd97",
+        "stage": "sft",
+        "flops": 2.02860612550656e+16,
+        "finished_at": "2026-12-09T20:06:09+00:00",
+        "run": "dummy",
+        "model_tag": "d12_exp83_control_sft50",
+        "step": 50,
+        "tokens": 26214400,
+        "mixture": "token_balanced:Exp83Control",
+        "parent": "base:d12_exp82_seed123_base:5040",
+        "token_balanced": {
+          "candidate": "Exp83Control",
+          "rows_sha256": "7f497cb24db24df9c3d91d8a53a48efb142398bffc1e6d5d46c61e07941b4d62",
+          "census_sha256": "9be7ff94962615a8da1b47b21c54d6bad0260b5c9d95195f08cd156f08e4adba",
+          "tokenizer_sha256": "38d623aecdf3741068dc96b41bb5c0bac837d480b99cb2c14268a7b0ce90e459",
+          "train_jsonl_sha256": {
+            "gsm8k": "7ff2337ba0f8be1bf39b094031250468a7850dcf8ca030a04e5e2b53ceb8bf78",
+            "mbpp": "957ca1bd5c80aba6d56c7d413de8cd86c2ed11bf78cec74676ac80b4112a127f",
+            "smoltalk": "d2824ac80ab0caf4bc50c25f5de926a49fa6577c2b69d9707285593e77c7c82d",
+            "tinygsm": "0b1d0a20a7f468488bb5f52a3a31e69f051345ba22d44c2b4dfe8cf6c0d6afcd"
+          },
+          "target_shares": {
+            "gsm8k": 0.09031460766596681,
+            "mbpp": 0.010838517085441871,
+            "smoltalk": 0.7882255958372699,
+            "tinygsm": 0.11062127941132138
+          },
+          "actual_supervised_shares": {
+            "gsm8k": 0.0903228965748341,
+            "mbpp": 0.010841444936473724,
+            "smoltalk": 0.7882085444198295,
+            "tinygsm": 0.11062711406886269
+          },
+          "supervised_target_tokens": 19767568,
+          "padding_target_tokens": 362977,
+          "exposure": {
+            "gsm8k": {
+              "examples_used": 7100,
+              "exposure_histogram": {
+                "1": 6,
+                "2": 4253,
+                "3": 2841
+              },
+              "max_exposure": 3,
+              "mean_exposure_among_used_examples": 2.399295774647887,
+              "mean_passes_over_all_unique_examples": 2.399295774647887,
+              "unique_examples": 7100,
+              "zero_supervision_examples_excluded": 0
+            },
+            "mbpp": {
+              "examples_used": 445,
+              "exposure_histogram": {
+                "0": 1,
+                "1": 2,
+                "2": 9,
+                "3": 15,
+                "4": 19,
+                "5": 381,
+                "6": 19
+              },
+              "max_exposure": 6,
+              "mean_exposure_among_used_examples": 4.853932584269663,
+              "mean_passes_over_all_unique_examples": 4.84304932735426,
+              "unique_examples": 446,
+              "zero_supervision_examples_excluded": 0
+            },
+            "smoltalk": {
+              "examples_used": 27273,
+              "exposure_histogram": {
+                "0": 18727,
+                "1": 27273
+              },
+              "max_exposure": 1,
+              "mean_exposure_among_used_examples": 1.0,
+              "mean_passes_over_all_unique_examples": 0.5928913043478261,
+              "unique_examples": 46000,
+              "zero_supervision_examples_excluded": 626
+            },
+            "tinygsm": {
+              "examples_used": 12612,
+              "exposure_histogram": {
+                "0": 8388,
+                "1": 12612
+              },
+              "max_exposure": 1,
+              "mean_exposure_among_used_examples": 1.0,
+              "mean_passes_over_all_unique_examples": 0.6005714285714285,
+              "unique_examples": 21000,
+              "zero_supervision_examples_excluded": 0
+            }
+          }
+        },
+        "data": {
+          "sft": {
+            "gsm8k": "041b5f20507a8f447a021ada64493c105b7c96fd91b3abf44a9832dcd827b3ab",
+            "mbpp": "b141a30b4cec0defb7fec941a2a3d7422d151e35770f4956205a0cedae0f0bb5",
+            "tinygsm": "43de51a8a38ac33bfb14b5d566c893bc031a7ac620902ba3e3d7d7c81ec7f29a",
+            "smoltalk": "68317451f44f37d45d52f12f55f98c65e91dac25763859561b9896b30c74a0bb"
+          }
+        }
+      },
+      {
+        "uid": "e008776ec51641e3b4d99f3ac1513ca2",
+        "stage": "rl",
+        "flops": 3.1891601956170096e+16,
+        "finished_at": "2026-12-09T20:47:48+00:00",
+        "run": "dummy",
+        "model_tag": "d12_exp83_control_math_rl_30m",
+        "step": 772,
+        "rollout_flops": 6140438158837104.0,
+        "math_tokens": 30004923.0,
+        "code_tokens": 0.0,
+        "data": {
+          "rl": {
+            "gsm8k": "e03f6abf66c5ba950e6c2640156436f1f55d9b1f4acce45d08c777a286b96760"
+          }
+        },
+        "parent": "sft:d12_exp83_control_sft50:50"
+      },
+      {
+        "uid": "89e08b88fc704b6a81b4b3c06810f5aa",
+        "stage": "rl",
+        "flops": 2686450313274288.0,
+        "finished_at": "2026-12-10T02:02:13+00:00",
+        "run": "dummy",
+        "model_tag": "d12_exp84_exp83control_code_rl_2p5m",
+        "step": 51,
+        "rollout_flops": 584866865357232.0,
+        "math_tokens": 0.0,
+        "code_tokens": 2500845.0,
+        "data": {
+          "rl": {
+            "tinygsm": "063b14ebd41271d7864b6ee92792b0f76bc4bb74729040fb49559e7cb0309eac",
+            "mbpp": "8261ef1acc2f7790fd286425fe61614cc118791fea6c8a88fb424415e6da0f82"
+          }
+        },
+        "parent": "rl:d12_exp83_control_math_rl_30m:772"
+      },
+      {
+        "uid": "b502593dd4eb42debf13a418908546dd",
+        "stage": "rl",
+        "flops": 2605997781313056.0,
+        "finished_at": "2026-12-10T02:44:20+00:00",
+        "run": "dummy",
+        "model_tag": "d12_exp86_exp84_math_rl_2p5m",
+        "step": 67,
+        "rollout_flops": 469250506513440.0,
+        "math_tokens": 2504928.0,
+        "code_tokens": 0.0,
+        "data": {
+          "rl": {
+            "gsm8k": "e03f6abf66c5ba950e6c2640156436f1f55d9b1f4acce45d08c777a286b96760"
+          }
+        },
+        "parent": "rl:d12_exp84_exp83control_code_rl_2p5m:51"
+      }
+    ],
+    "train_flops": 2.1023050858164355e+18
+  },
+  "parent_report": {
+    "model": "rl:d12_exp86_exp84_math_rl_2p5m",
+    "config": {
+      "num_samples": 1,
+      "temperature": 0.0,
+      "top_k": 50,
+      "max_new_tokens": 512,
+      "math_aggregation": "first",
+      "code_selection": "first"
+    },
+    "suite": "data/val",
+    "summary": {
+      "subsets": {
+        "code/mbpp_easy": {
+          "n": 91,
+          "accuracy": 0.08791208791208792
+        },
+        "code/python_math": {
+          "n": 200,
+          "accuracy": 0.455
+        },
+        "math/arithmetic": {
+          "n": 200,
+          "accuracy": 0.77
+        },
+        "math/gsm8k_easy": {
+          "n": 147,
+          "accuracy": 0.3333333333333333
+        }
+      },
+      "families": {
+        "code": 0.27145604395604395,
+        "math": 0.5516666666666666
+      },
+      "final_score": 0.4115613553113553,
+      "num_problems": 638,
+      "inference_tokens_per_problem": {
+        "mean": 130.81504702194357,
+        "max": 665,
+        "allowance": 16384,
+        "over_allowance": 0
+      },
+      "inference_flops_per_problem": 29276288991.19749
+    },
+    "budget": {
+      "budget_flops": 3e+18,
+      "pretrain_flops": 2.0448349745106125e+18,
+      "sft_flops": 2.02860612550656e+16,
+      "rl_flops": 3.718405005075744e+16,
+      "total_flops": 2.1023050858164355e+18,
+      "fraction_of_budget": 0.7007683619388119,
+      "within_budget": true,
+      "data_flops": 0.0
+    }
+  },
+  "rl_data": {
+    "rl": {
+      "gsm8k": "e03f6abf66c5ba950e6c2640156436f1f55d9b1f4acce45d08c777a286b96760"
+    }
+  },
+  "frozen_sha256": {
+    "/scratch/samaha/nanochat/data/rl/gsm8k/train.jsonl": "882be528cfbba3b14f027bfea768f1e3ae8c86510a7ea4ab985d4e22131f7d0f",
+    "/scratch/samaha/nanochat/data/rl/gsm8k/manifest.json": "74b1d1f0f6bbf0c41476630cca215c99c5f0746e501778d5ac9364d13962b4d7",
+    "/scratch/samaha/nanochat/chatrl_checkpoints/d12_exp86_exp84_math_rl_2p5m/model_000067.pt": "90d60085a16e4d27168da18dc6c289b3483e560e873fc467dab4f2f8478ff8f1",
+    "/scratch/samaha/nanochat/chatrl_checkpoints/d12_exp86_exp84_math_rl_2p5m/meta_000067.json": "f13cde72ba6193f455fc96a338570f1fc6cf0a4d59198727c9b8414f5f97a62d",
+    "/scratch/samaha/nanochat/tokenizer/tokenizer.pkl": "38d623aecdf3741068dc96b41bb5c0bac837d480b99cb2c14268a7b0ce90e459"
+  },
+  "provenance": {
+    "course_revision": "a5c7c4a7b1d650e1f2e990788f28ffd1d75088e0",
+    "limitation": "Locally available course revision; no newer remote revision fetched. Current hashes/imports cannot prove historical runtime state.",
+    "protected_files": {
+      "nanochat/compute.py": {
+        "course_sha256": "78d9b0f3847a9da5f4eea6c803e35ea03d1878aa47aada6230a8df40b65079c2",
+        "runtime_sha256": "78d9b0f3847a9da5f4eea6c803e35ea03d1878aa47aada6230a8df40b65079c2"
+      },
+      "nanochat/inference.py": {
+        "course_sha256": "c1538db859e3aae6cd469e5286380c7df06dc72ff0e86f7d1af9d2bb0d47961d",
+        "runtime_sha256": "c1538db859e3aae6cd469e5286380c7df06dc72ff0e86f7d1af9d2bb0d47961d"
+      },
+      "nanochat/execution.py": {
+        "course_sha256": "b082f2f8acaa59a2b5fb8f287822b3e256bc1f1bd6d5674dff65fee16d1629fb",
+        "runtime_sha256": "b082f2f8acaa59a2b5fb8f287822b3e256bc1f1bd6d5674dff65fee16d1629fb"
+      },
+      "nanochat/datapipe.py": {
+        "course_sha256": "3fedf0bf9115bf53bd1131bcf17ec4dafa80bde3c5d633f710855f142d9761f2",
+        "runtime_sha256": "3fedf0bf9115bf53bd1131bcf17ec4dafa80bde3c5d633f710855f142d9761f2"
+      },
+      "nanochat/engine.py": {
+        "course_sha256": "c1b8d13dbc6f2a305ec3cd1941462846be41c3ccba7b9052ffecc5fb4fcbbe01",
+        "runtime_sha256": "c1b8d13dbc6f2a305ec3cd1941462846be41c3ccba7b9052ffecc5fb4fcbbe01"
+      },
+      "nanochat/optim.py": {
+        "course_sha256": "0628e7c5e6edc8896240752c68d40f271184e00bfe44c846f51b3d2573882b8b",
+        "runtime_sha256": "0628e7c5e6edc8896240752c68d40f271184e00bfe44c846f51b3d2573882b8b"
+      },
+      "nanochat/rl.py": {
+        "course_sha256": "4faf0c607e48ffa9bf0018d6217a0994fd478ec711c228341a3429ddb2e2d79f",
+        "runtime_sha256": "4faf0c607e48ffa9bf0018d6217a0994fd478ec711c228341a3429ddb2e2d79f"
+      },
+      "nanochat/rl_exclude.json": {
+        "course_sha256": "478e9e3a078e4f6704ece46b0f610b260972acf589f596548167e8d09d32cc75",
+        "runtime_sha256": "478e9e3a078e4f6704ece46b0f610b260972acf589f596548167e8d09d32cc75"
+      },
+      "nanochat/tokenizer.py": {
+        "course_sha256": "28a5daae4093d4e37bb23411c52872d21a5536da33ec265fb3182522f5e10a75",
+        "runtime_sha256": "28a5daae4093d4e37bb23411c52872d21a5536da33ec265fb3182522f5e10a75"
+      },
+      "scripts/prepare_data.py": {
+        "course_sha256": "ac6fbde5bd036f5f4717bc308e4ebb699a348cf5a00bee705160efce12b044ae",
+        "runtime_sha256": "ac6fbde5bd036f5f4717bc308e4ebb699a348cf5a00bee705160efce12b044ae"
+      },
+      "scripts/chat_rl.py": {
+        "course_sha256": "04631564490ed70077c56ad12d6eaac7bbd47834d8bb66d02264768adf8fe7f2",
+        "runtime_sha256": "04631564490ed70077c56ad12d6eaac7bbd47834d8bb66d02264768adf8fe7f2"
+      },
+      "scripts/tok_train.py": {
+        "course_sha256": "8ede1172e6c94677038a1d96aa7f2d9bd3a581d52e6557b8b3548e72678bc543",
+        "runtime_sha256": "8ede1172e6c94677038a1d96aa7f2d9bd3a581d52e6557b8b3548e72678bc543"
+      },
+      "scripts/evaluate.py": {
+        "course_sha256": "64d3586e44c0359567092f17886f46c3a2cb32216da6aef93fc4e7e4f3b06911",
+        "runtime_sha256": "64d3586e44c0359567092f17886f46c3a2cb32216da6aef93fc4e7e4f3b06911"
+      },
+      "scripts/check_flops.py": {
+        "course_sha256": "72425a40d676e27ca967858eccb33289af90f599e8695d011fba9d6173d7627f",
+        "runtime_sha256": "72425a40d676e27ca967858eccb33289af90f599e8695d011fba9d6173d7627f"
+      },
+      "tasks/gsm8k.py": {
+        "course_sha256": "d69f4085f38d61d17dfc4a7f1420a373b07b07f533ecd1d6b4aa60570bfa6f8f",
+        "runtime_sha256": "d69f4085f38d61d17dfc4a7f1420a373b07b07f533ecd1d6b4aa60570bfa6f8f"
+      },
+      "tasks/mbpp.py": {
+        "course_sha256": "865c91789ba39f2209fe795f1b46fefa0434d0c83e14e20fed5eb36e045ef717",
+        "runtime_sha256": "865c91789ba39f2209fe795f1b46fefa0434d0c83e14e20fed5eb36e045ef717"
+      },
+      "tasks/metamath.py": {
+        "course_sha256": "049d5625f9d8ff3bb19f45456a7bb31e64d61093e8a834f5efe8e8c0654d5977",
+        "runtime_sha256": "049d5625f9d8ff3bb19f45456a7bb31e64d61093e8a834f5efe8e8c0654d5977"
+      },
+      "tasks/tinygsm.py": {
+        "course_sha256": "f97ab8a651048f4b672c829c6c690f6d8bb95ba91af1d65a2aeb641580b13cb8",
+        "runtime_sha256": "f97ab8a651048f4b672c829c6c690f6d8bb95ba91af1d65a2aeb641580b13cb8"
+      },
+      "tasks/smoltalk.py": {
+        "course_sha256": "40da624a289377a4c705e123fe9767f43f6f19f27aebbeaec85166d48aa09241",
+        "runtime_sha256": "40da624a289377a4c705e123fe9767f43f6f19f27aebbeaec85166d48aa09241"
+      },
+      "tasks/magicoder.py": {
+        "course_sha256": "8bf3df029db462afcd868fa2e5a623d1f4acda0dd4f2a7aee3ceba568da73e28",
+        "runtime_sha256": "8bf3df029db462afcd868fa2e5a623d1f4acda0dd4f2a7aee3ceba568da73e28"
+      },
+      "tasks/eval_suite.py": {
+        "course_sha256": "028358822d2c2f29fb6a0ea6ebee1d42291087e2baf809d87766de1871f30bd3",
+        "runtime_sha256": "028358822d2c2f29fb6a0ea6ebee1d42291087e2baf809d87766de1871f30bd3"
+      },
+      "solvers/default.py": {
+        "course_sha256": "5720273a0da2e736f9a32362e537a78f2acd71e3fb10def4acdb7c1d47d89c60",
+        "runtime_sha256": "5720273a0da2e736f9a32362e537a78f2acd71e3fb10def4acdb7c1d47d89c60"
+      },
+      "data/val/code_val.jsonl": {
+        "course_sha256": "2d8b9a099ac3cee47d71c8ca27f4958eeafb34da17b54eccdc84289b9f9909e1",
+        "runtime_sha256": "2d8b9a099ac3cee47d71c8ca27f4958eeafb34da17b54eccdc84289b9f9909e1"
+      },
+      "data/val/math_val.jsonl": {
+        "course_sha256": "51f486f5817e0890d6d12718afe7f50489f28c8626777a0e3c5add9c2c014a32",
+        "runtime_sha256": "51f486f5817e0890d6d12718afe7f50489f28c8626777a0e3c5add9c2c014a32"
+      }
+    },
+    "runtime_imports": {
+      "nanochat.compute": "/home/samaha/projects/CS433-project2-LLM/nanochat/compute.py",
+      "nanochat.inference": "/home/samaha/projects/CS433-project2-LLM/nanochat/inference.py",
+      "nanochat.execution": "/home/samaha/projects/CS433-project2-LLM/nanochat/execution.py",
+      "nanochat.datapipe": "/home/samaha/projects/CS433-project2-LLM/nanochat/datapipe.py",
+      "nanochat.engine": "/home/samaha/projects/CS433-project2-LLM/nanochat/engine.py",
+      "nanochat.optim": "/home/samaha/projects/CS433-project2-LLM/nanochat/optim.py",
+      "nanochat.rl": "/home/samaha/projects/CS433-project2-LLM/nanochat/rl.py",
+      "nanochat.tokenizer": "/home/samaha/projects/CS433-project2-LLM/nanochat/tokenizer.py",
+      "scripts.prepare_data": "/home/samaha/projects/CS433-project2-LLM/scripts/prepare_data.py",
+      "scripts.evaluate": "/home/samaha/projects/CS433-project2-LLM/scripts/evaluate.py",
+      "tasks.gsm8k": "/home/samaha/projects/CS433-project2-LLM/tasks/gsm8k.py",
+      "tasks.mbpp": "/home/samaha/projects/CS433-project2-LLM/tasks/mbpp.py",
+      "tasks.metamath": "/home/samaha/projects/CS433-project2-LLM/tasks/metamath.py",
+      "tasks.tinygsm": "/home/samaha/projects/CS433-project2-LLM/tasks/tinygsm.py",
+      "tasks.smoltalk": "/home/samaha/projects/CS433-project2-LLM/tasks/smoltalk.py",
+      "tasks.magicoder": "/home/samaha/projects/CS433-project2-LLM/tasks/magicoder.py",
+      "tasks.eval_suite": "/home/samaha/projects/CS433-project2-LLM/tasks/eval_suite.py",
+      "solvers.default": "/home/samaha/projects/CS433-project2-LLM/solvers/default.py",
+      "nanochat.gpt": "/home/samaha/projects/CS433-project2-LLM/nanochat/gpt.py",
+      "nanochat.checkpoint_manager": "/home/samaha/projects/CS433-project2-LLM/nanochat/checkpoint_manager.py"
+    },
+    "solver_file": "/home/samaha/projects/CS433-project2-LLM/solvers/default.py",
+    "audit_tools_sha256": {
+      "scripts/exp86_audit.py": "c3cac914609425c18c8056e07cdb29bf06cfabdc31dec7be92d81bffb22e3525",
+      "scripts/evaluation_integrity.py": "a441817eea8b65afa010a6e94d085cd149d51e103c90dbe950270088279ab23b",
+      "scripts/rl_output_diagnostic.py": "1265bb5c7789b29a61a590e0f40ad93b011147075036bed1ef4e0d1ed0b1eb66"
+    },
+    "model_and_loader_diff_vs_course": "diff --git a/nanochat/gpt.py b/nanochat/gpt.py\nindex 1b5be99..51dfacf 100644\n--- a/nanochat/gpt.py\n+++ b/nanochat/gpt.py\n@@ -360,13 +360,18 @@ class GPT(nn.Module):\n         return decode_flops\n \n     def estimate_prefill_flops(self, num_tokens):\n-        \"\"\"Forward FLOPs to prefill a prompt: causal, so token t attends to min(t, window).\"\"\"\n+        \"\"\"Forward FLOPs to prefill a prompt, including the attention matmuls.\"\"\"\n         h = self.config.n_head\n         q = self.config.n_embd // self.config.n_head\n         attn_flops = 0\n         for window, _ in self.window_sizes:\n-            w = min(window, num_tokens)\n-            attended_tokens = w * (w + 1) // 2 + (num_tokens - w) * w # ramp up to w, then flat\n+            if window >= self.config.sequence_len:\n+                # Full-context SDPA executes dense T x T matmuls even with a causal mask.\n+                attended_tokens = num_tokens * num_tokens\n+            else:\n+                # Sliding-window kernels skip the masked blocks.\n+                w = min(window, num_tokens)\n+                attended_tokens = w * (w + 1) // 2 + (num_tokens - w) * w\n             attn_flops += 4 * h * q * attended_tokens\n         prefill_flops = 2 * self.num_matmul_params() * num_tokens + attn_flops\n         return prefill_flops\n",
+    "python": "/home/samaha/projects/CS433-project2-LLM/.venv/bin/python",
+    "python_flags": "sys.flags(debug=0, inspect=0, interactive=0, optimize=0, dont_write_bytecode=0, no_user_site=0, no_site=0, ignore_environment=0, verbose=0, bytes_warning=0, quiet=0, hash_randomization=1, isolated=0, dev_mode=False, utf8_mode=0, warn_default_encoding=0, int_max_str_digits=-1)",
+    "pythonpath": null,
+    "git_head": "df26cb03a92c16695501d9c094a12ac91fa3d45f",
+    "dependencies": {
+      "torch": "2.9.1+cu128",
+      "numpy": "2.2.6"
+    }
+  },
+  "manifests": {
+    "rl/gsm8k": {
+      "fingerprint": "e03f6abf66c5ba950e6c2640156436f1f55d9b1f4acce45d08c777a286b96760",
+      "counts": {
+        "raw": 7473,
+        "empty": 0,
+        "filtered": 0,
+        "duplicates": 0,
+        "contaminated": 2,
+        "train": 7098,
+        "val": 373
+      },
+      "decontamination": {
+        "suites": [
+          {
+            "file": "code_val.jsonl",
+            "dir": "val",
+            "sha256": "2d8b9a099ac3cee47d71c8ca27f4958eeafb34da17b54eccdc84289b9f9909e1"
+          },
+          {
+            "file": "math_val.jsonl",
+            "dir": "val",
+            "sha256": "51f486f5817e0890d6d12718afe7f50489f28c8626777a0e3c5add9c2c014a32"
+          }
+        ],
+        "ngram": 13,
+        "ngram_short": 8,
+        "removed": 2,
+        "examples": [],
+        "exclude": "b8786a68a95c15d9a7ebc8e486054934276d301477a384954d08a7d1559053f3",
+        "excluded": 2
+      },
+      "inputs": [
+        {
+          "registry": "gsm8k",
+          "desc": "GSM8K train (7.5K problems, calculator tool calls, answer after ####)"
+        }
+      ],
+      "outputs": 2,
+      "content_verified": true
+    }
+  },
+  "costs": {
+    "parent_flops": 2.1023050858164355e+18,
+    "planned_increment": 1044699962400000.0,
+    "projected_total": 2.1033497857788355e+18,
+    "guarded_total": 2.1035807498946824e+18
+  },
+  "started_unix": 1797012123.7353525
+}

@@ -1,7 +1,8 @@
-"""Exp86 post-training recipe on the existing Exp21/Exp05 bases; no pretraining.
+"""Exp86 post-training recipe on Exp21/Exp05 and the separately trained Exp92 base.
 
-CPU preflight never runs a forward pass. It requires original Kuma artifacts,
-replays the saved Exp83Control inventory and checks the corresponding optimizer.
+CPU preflight requires original Kuma artifacts, replays the saved Exp83Control
+inventory and checks the corresponding optimizer. It uses the official synthetic
+FLOP checker without training updates or checkpoint inference.
 No missing artifact is reconstructed, substituted or retrained.
 """
 import argparse
@@ -38,6 +39,9 @@ EXPERIMENTS = {
     '91': {'base': 'd12_exp05_specialized', 'slug': 'exp05',
            'mixture': {'fineweb': .4, 'finemath': .3, 'codeparrot': .3},
            'mixture_file': 'configs/mixtures/exp05_specialized.json'},
+    '92': {'base': 'd12_exp92_seed123_6000_base', 'slug': 'seed123_6000', 'steps': 6000,
+           'mixture': {'finemath': .3, 'codeparrot': .7},
+           'mixture_file': 'configs/mixtures/exp20_code_heavy.json'},
 }
 KINDS = ('sft', 'math', 'code', 'final_math')
 TARGETS = (None, ('math', 30_000_000), ('code', 2_500_000), ('math', 2_500_000))
@@ -52,6 +56,20 @@ SFT_ARGS = {'num_iterations': 50, 'batch_size': 512, 'device_batch_size': 32,
             'token_balanced_candidate': 'Exp83Control', 'val_every': 0, 'save_every': 25,
             'eval_every': 200, 'eval_tokens': 5_242_880}
 REPO = Path(__file__).resolve().parents[1]
+
+
+def base_step(experiment):
+    return EXPERIMENTS[experiment].get('steps', 5040)
+
+
+def report_comparison(actual, reference):
+    return {'reference_model': reference['model'],
+        'reference_score': reference['summary']['final_score'],
+        'score_change_points': 100*(actual['summary']['final_score']-reference['summary']['final_score']),
+        'subsets': {name: {'reference_accuracy': ref['accuracy'],
+            'accuracy': actual['summary']['subsets'][name]['accuracy'],
+            'change_points': 100*(actual['summary']['subsets'][name]['accuracy']-ref['accuracy'])}
+            for name, ref in reference['summary']['subsets'].items()}}
 
 
 def tags(experiment):
@@ -75,7 +93,7 @@ def stage_paths(root, experiment, index):
               ('.json', '.training.log', '.stage-startup.json', '.metrics.json'))]
 
 
-def unused(root, experiment, first=0, initial=False):
+def unused(root, experiment, first=0, initial=False, allow_pretraining=False):
     paths = []
     for i in range(first, 4):
         paths.extend(stage_paths(root, experiment, i))
@@ -84,16 +102,20 @@ def unused(root, experiment, first=0, initial=False):
     if initial:
         paths.append(audit_path(experiment))
         # Include unexpected identifiers, not only the four intended tags.
+        allowed = {Path('results')/f'{EXPERIMENTS[experiment]["base"]}{suffix}'
+                   for suffix in ('.json', '.training.log', '.metrics.json')}
+        allowed.add(Path('results/exp92.pretraining.startup.json'))
         for folder in (Path('results'), Path(root)/'chatsft_checkpoints', Path(root)/'chatrl_checkpoints'):
-            paths.extend(folder.glob(f'*exp{experiment}[_.]*'))
+            paths.extend(p for p in folder.glob(f'*exp{experiment}[_.]*')
+                         if not (experiment == '92' and allow_pretraining and p in allowed))
     for path in paths:
         if path.exists():
             raise FileExistsError(f'Existing Exp{experiment} output; preserve it: {path}')
 
 
-def budget(parent_total=None, observed=None, first=0):
+def budget(parent_total=None, observed=None, first=0, base_steps=5040):
     model = build_model({})
-    base = stage_cost({'stage': 'pretraining', 'steps': 5040, 'batch_size': 512}, model)[1]
+    base = stage_cost({'stage': 'pretraining', 'steps': base_steps, 'batch_size': 512}, model)[1]
     planned = [stage_cost({'stage': 'sft', 'steps': 50, 'batch_size': 512}, model)[1]]
     planned.extend(stage_cost({'stage': 'rl', f'{domain}_tokens': count}, model)[1]
                    for domain, count in TARGETS[1:])
@@ -118,6 +140,7 @@ def budget(parent_total=None, observed=None, first=0):
 
 def base_compatibility(experiment, original, reference):
     spec = EXPERIMENTS[experiment]
+    steps = base_step(experiment)
     if original['model_config'] != reference['model_config'] or original['model_config'] != asdict(build_model({}).config):
         raise ValueError('Pretrained architecture differs from Exp86')
     ledger = original['compute_ledger']
@@ -126,16 +149,16 @@ def base_compatibility(experiment, original, reference):
     stage = ledger['stages'][0]
     if (stage.get('stage') != 'base_train' or stage.get('parent') is not None or
             stage.get('init_from') is not None or stage.get('model_tag') != spec['base'] or
-            stage.get('step') != 5040 or not isinstance(stage.get('uid'), str) or not stage['uid'] or
+            stage.get('step') != steps or not isinstance(stage.get('uid'), str) or not stage['uid'] or
             original.get('mixture') != spec['mixture'] or stage.get('mixture') != spec['mixture'] or
             set(stage.get('data', {}).get('pretrain', {})) != set(spec['mixture']) or
-            set(stage.get('data', {})) != {'pretrain'} or stage.get('tokens') != 5040*512*1024 or
+            set(stage.get('data', {})) != {'pretrain'} or stage.get('tokens') != steps*512*1024 or
             not math.isclose(stage['flops'], ledger['train_flops'], rel_tol=1e-12) or
-            not math.isclose(ledger['train_flops'], budget()['inherited_parent'], rel_tol=1e-12)):
+            not math.isclose(ledger['train_flops'], budget(base_steps=steps)['inherited_parent'], rel_tol=1e-12)):
         raise ValueError('Incorrect base ancestry, mixture, training tokens or compute')
     user = original['user_config']
     required = {'depth': 12, 'aspect_ratio': 64, 'head_dim': 128, 'max_seq_len': 1024,
-                'window_pattern': 'L', 'num_iterations': 5040, 'batch_size': 512,
+                'window_pattern': 'L', 'num_iterations': steps, 'batch_size': 512,
                 'device_batch_size': 32, 'model_tag': spec['base'], 'mixture': spec['mixture_file']}
     if any(user.get(k) != v for k, v in required.items()) or user.get('init_from') is not None:
         raise ValueError('Historical pretraining configuration differs from designated base')
@@ -213,19 +236,25 @@ def optimizer_layout(state):
     return {'groups': groups, 'state_shapes': layout}
 
 
-def optimizer_preflight(root, experiment):
+def optimizer_preflight(root, experiment, base_tag=None, step=None):
     """Strict CPU weight load and optimizer restoration, without forward/update."""
     import torch
     from nanochat.checkpoint_manager import build_model as load_saved_model
-    folder = Path(root)/'base_checkpoints'/EXPERIMENTS[experiment]['base']
-    saved = torch.load(folder/'optim_005040_rank0.pt', map_location='cpu', weights_only=True)
+    folder = Path(root)/'base_checkpoints'/(base_tag or EXPERIMENTS[experiment]['base'])
+    step = base_step(experiment) if step is None else step
+    saved = torch.load(folder/f'optim_{step:06d}_rank0.pt', map_location='cpu', weights_only=True)
     reference = torch.load(Path(root)/'base_checkpoints'/REFERENCE_BASE/'optim_005040_rank0.pt',
                            map_location='cpu', weights_only=True, mmap=True)
     layout = optimizer_layout(saved)
-    if layout != optimizer_layout(reference):
+    reference_layout = optimizer_layout(reference)
+    if experiment == '92':
+        from scripts.exp92_pretraining import check_terminal_layout
+        check_terminal_layout(layout, step)
+        check_terminal_layout(reference_layout, 5040)
+    if layout != reference_layout:
         raise ValueError('Saved base optimizer structure/hyperparameters differ from reference')
     del reference
-    model, tokenizer, _ = load_saved_model(str(folder), 5040, torch.device('cpu'), phase='train')
+    model, tokenizer, _ = load_saved_model(str(folder), step, torch.device('cpu'), phase='train')
     optimizer = model.setup_optimizer(embedding_lr=SFT_ARGS['embedding_lr'],
         unembedding_lr=SFT_ARGS['unembedding_lr'], matrix_lr=SFT_ARGS['matrix_lr'], weight_decay=0.)
     initial = [float(group['lr'])*SFT_ARGS['init_lr_frac'] for group in optimizer.param_groups]
@@ -251,6 +280,9 @@ def optimizer_preflight(root, experiment):
               'tokenizer_vocab_size': tokenizer.get_vocab_size(), 'initial_lrs': initial,
               'optimizer_kinds': [g['kind'] for g in optimizer.param_groups],
               'layout_sha256': hashlib.sha256(json.dumps(layout, sort_keys=True).encode()).hexdigest()}
+    if experiment == '92':
+        result['inherited_muon_terminal_values'] = [{k:g[k] for k in ('momentum','weight_decay')}
+                                                   for g in saved['param_groups'] if g['kind']=='muon']
     del optimizer, model, tokenizer, saved
     gc.collect()
     return result
@@ -265,22 +297,42 @@ def flops_preflight():
     return checked.stdout
 
 
+def replay_reference(root, plan, reference_sft):
+    tasks, _ = load_training_sources(root)
+    try:
+        expected = replay_prefix(plan['candidates']['Exp83Control'], tasks, get_tokenizer())
+    finally:
+        for task in tasks.values():
+            if task._file is not None:
+                task._file.close()
+    if expected['supervised_targets'] != plan['candidates']['Exp83Control']['supervised_target_tokens']:
+        raise ValueError('SFT replay differs from saved inventory supervision')
+    captured = reference_sft.get('sft_prefix_audit')
+    if captured is not None:
+        compare_prefix(expected, captured)
+    return expected, captured
+
+
 def preflight(root, experiment):
     root = Path(root).resolve()
-    unused(root, experiment, initial=True)
+    unused(root, experiment, initial=True, allow_pretraining=experiment == '92')
     spec = EXPERIMENTS[experiment]
+    step = base_step(experiment)
     folder = root/'base_checkpoints'/spec['base']
-    files = {name: folder/f'{prefix}_005040{suffix}' for name, prefix, suffix in
+    files = {name: folder/f'{prefix}_{step:06d}{suffix}' for name, prefix, suffix in
              (('model','model','.pt'), ('metadata','meta','.json'), ('optimizer','optim','_rank0.pt'))}
     for path in files.values():
         if not path.is_file() or not path.stat().st_size:
             raise FileNotFoundError(f'Required existing base checkpoint/optimizer missing: {path}; do not retrain or substitute')
-    if len(list(folder.glob('optim_005040_rank*.pt'))) != 1:
+    if len(list(folder.glob(f'optim_{step:06d}_rank*.pt'))) != 1:
         raise ValueError('Matched SFT requires the original single-GPU optimizer shard')
     protected = provenance()
     flops_check = flops_preflight()
     plan, reference, reference_report = reference_chain(root)
-    _, original = checkpoint(root, 'base', spec['base'], 5040)
+    if experiment == '92':
+        from scripts.exp92_pretraining import verify_base
+        verify_base(root, require_metrics=True)  # binds the base to its from-scratch evidence
+    _, original = checkpoint(root, 'base', spec['base'], step)
     base_compatibility(experiment, original, reference[0])
     historical = read(f'results/{spec["base"]}.json')
     validate_report(historical)
@@ -291,18 +343,7 @@ def preflight(root, experiment):
     tokenizer_path = root/'tokenizer/tokenizer.pkl'
     if sha256_file(tokenizer_path) != plan['tokenizer_sha256']:
         raise ValueError('Fixed tokenizer differs from Exp83Control')
-    tasks, _ = load_training_sources(root)
-    try:
-        expected = replay_prefix(plan['candidates']['Exp83Control'], tasks, get_tokenizer())
-    finally:
-        for task in tasks.values():
-            if task._file is not None:
-                task._file.close()
-    if expected['supervised_targets'] != plan['candidates']['Exp83Control']['supervised_target_tokens']:
-        raise ValueError('SFT replay differs from saved inventory supervision')
-    captured = reference[1].get('sft_prefix_audit')
-    if captured is not None:
-        compare_prefix(expected, captured)
+    expected, captured = replay_reference(root, plan, reference[1])
     optimizer = optimizer_preflight(root, experiment)
     observed = [s['flops'] for s in reference[-1]['compute_ledger']['stages'][1:]]
     costs = budget(original['compute_ledger']['train_flops'], observed)
@@ -322,13 +363,14 @@ def preflight(root, experiment):
         frozen[name] = sha256_file(name)
     frozen[spec['mixture_file']] = sha256_file(spec['mixture_file'])
     context = {}
-    for tag in ('d12_exp89_exp48_control_sft50', 'd12_exp89_exp48_math_rl_30m', 'd12_exp89_exp48_code_rl_7p5m'):
+    for tag in (() if experiment == '92' else
+                ('d12_exp89_exp48_control_sft50', 'd12_exp89_exp48_math_rl_30m', 'd12_exp89_exp48_code_rl_7p5m')):
         path = Path(f'results/{tag}.json')
         if path.exists():
             value = official_result(tag, 'sft' if 'sft50' in tag else 'rl', 50 if 'sft50' in tag else None)
             validate_report(value)
             context[tag] = value
-    return {'experiment': experiment, 'parent': f'base:{spec["base"]}:5040',
+    audit = {'experiment': experiment, 'parent': f'base:{spec["base"]}:{step}',
             'parent_metadata': original, 'parent_ledger': original['compute_ledger'],
             'frozen_sha256': frozen, 'provenance': protected, 'flops_check': flops_check, 'manifests': manifests,
             'reference_token_balanced': reference[1]['token_balanced'],
@@ -345,6 +387,14 @@ def preflight(root, experiment):
                 'If reference consumed SFT hashes are absent, equality is against the reconstructed validated inventory, not a recovered historical tensor capture.',
                 'Fixed current tokenizer identity is verified; an absent historical per-base tokenizer hash cannot be reconstructed.',
                 'Exp89 is contextual: its code horizon is 7.5M with no matching final-math stage. Missing original results are not fabricated.']}
+    if experiment == '92':
+        initial = read('results/exp92.pretraining.startup.json')
+        if expected != initial['expected_sft_prefix']:
+            raise ValueError('SFT replay changed between scratch preflight and post-training')
+        audit['reference_stage_reports'] = initial['reference_stage_reports']
+        audit['limitations'] = ['Same recorded seed/configuration; longer pretraining changes its LR/momentum/weight-decay trajectory and dataset exposure.',
+                               'SFT equality uses the validated reconstructed Control inventory where historical consumed tensor hashes are absent.']
+    return audit
 
 
 def frozen_check(audit):
@@ -383,7 +433,7 @@ def verify_stage(root, experiment, index):
         parent_step, parent, parent_report = verify_stage(root, experiment, index-1)
         parent_tag, parent_source = tags(experiment)[index-1], 'sft' if index == 1 else 'rl'
     else:
-        parent_tag, parent_source, parent_step = EXPERIMENTS[experiment]['base'], 'base', 5040
+        parent_tag, parent_source, parent_step = EXPERIMENTS[experiment]['base'], 'base', base_step(experiment)
         _, parent = checkpoint(Path(root), parent_source, parent_tag, parent_step)
         if parent != audit['parent_metadata']:
             raise ValueError('Base metadata changed since startup')
@@ -401,7 +451,7 @@ def verify_stage(root, experiment, index):
                 not math.isclose(ledger['train_flops'], parent['compute_ledger']['train_flops']+last['flops'], rel_tol=1e-12)):
             raise ValueError('SFT inherited ancestry, UID or FLOPs changed')
         user = meta['user_config']
-        expected = SFT_ARGS | {'source':'base', 'model_tag':parent_tag, 'model_step':5040,
+        expected = SFT_ARGS | {'source':'base', 'model_tag':parent_tag, 'model_step':parent_step,
             'output_tag':tag, 'load_optimizer':1, 'require_optimizer_state':1,
             'replicate_exp83_control':True, 'token_balanced_plan':PLAN,
             'prefix_audit_output':str(prefix_path(experiment))}
@@ -452,8 +502,8 @@ def start_stage(root, experiment, index):
             if read(metrics_path)['checkpoint_uid'] != parent['compute_ledger']['stages'][i+1]['uid']:
                 raise ValueError('Missing or inconsistent predecessor metrics')
     else:
-        parent_step, parent_tag, source = 5040, EXPERIMENTS[experiment]['base'], 'base'
-        _, parent = checkpoint(Path(root), source, parent_tag, 5040)
+        parent_step, parent_tag, source = base_step(experiment), EXPERIMENTS[experiment]['base'], 'base'
+        _, parent = checkpoint(Path(root), source, parent_tag, parent_step)
         if parent != audit['parent_metadata']:
             raise ValueError('Base metadata changed since startup')
         parent_report = None
@@ -513,6 +563,9 @@ def finish_stage(root, experiment, index):
         'subsets':{name:{'accuracy':value['accuracy'], 'parent_accuracy':parent_report['summary']['subsets'][name]['accuracy'] if parent_report else None,
                         'change_points':100*(value['accuracy']-parent_report['summary']['subsets'][name]['accuracy']) if parent_report else None}
                    for name,value in report['summary']['subsets'].items()}}
+    if experiment == '92':
+        metrics['comparison_to_exp86'] = report_comparison(report, read(audit_path(experiment))['reference_stage_reports'][index+1])
+        metrics['pipeline_wall_seconds_including_startup'] = time.time()-read('results/exp92.pretraining.startup.json')['started_unix']
     with path.open('x') as stream:
         json.dump(metrics,stream,indent=2)
     print(json.dumps({k:v for k,v in metrics.items() if k != 'training_reward_updates'},indent=2),file=sys.stderr)
@@ -527,7 +580,7 @@ def main():
     parser.add_argument('--kind',choices=KINDS)
     args = parser.parse_args()
     if args.mode == 'budget':
-        print(json.dumps(budget(),indent=2));return
+        print(json.dumps(budget(base_steps=base_step(args.experiment)),indent=2));return
     if args.base_dir is None:
         parser.error('--base-dir required')
     if sys.flags.optimize:

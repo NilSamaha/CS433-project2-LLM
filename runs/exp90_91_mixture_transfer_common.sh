@@ -10,6 +10,7 @@ source "$repo_dir/.venv/bin/activate"
 case "$experiment" in
     90) base=d12_exp21_full_specialized_long; prefix=d12_exp90_exp21 ;;
     91) base=d12_exp05_specialized; prefix=d12_exp91_exp05 ;;
+    92) base=d12_exp92_seed123_6000_base; prefix=d12_exp92_seed123_6000 ;;
     *) echo "Unsupported mixture-transfer experiment" >&2; exit 2 ;;
 esac
 mkdir -p results
@@ -25,7 +26,9 @@ math_tag=${prefix}_math_rl_30m
 code_tag=${prefix}_code_rl_2p5m
 final_tag=${prefix}_final_math_rl_2p5m
 parent_step=$("${checker[@]}" start-stage --kind sft)
-[[ $parent_step == 5040 ]] || { echo "Invalid base selector: $parent_step" >&2; exit 1; }
+expected_base_step=5040
+if [[ $experiment == 92 ]]; then expected_base_step=6000; fi
+[[ $parent_step == "$expected_base_step" ]] || { echo "Invalid base selector: $parent_step" >&2; exit 1; }
 : > "results/$sft_tag.training.log"
 python -u -m scripts.chat_sft --source=base --model-tag="$base" --model-step="$parent_step" \
     --output-tag="$sft_tag" --load-optimizer=1 --require-optimizer-state=1 \

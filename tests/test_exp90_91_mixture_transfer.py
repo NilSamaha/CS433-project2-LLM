@@ -39,16 +39,17 @@ class MixtureTransferTests(unittest.TestCase):
 
     def base(self, experiment):
         spec = transfer.EXPERIMENTS[experiment]
+        steps = transfer.base_step(experiment)
         user = {'depth':12,'aspect_ratio':64,'head_dim':128,'max_seq_len':1024,'window_pattern':'L',
-            'num_iterations':5040,'batch_size':512,'device_batch_size':32,'model_tag':spec['base'],
+            'num_iterations':steps,'batch_size':512,'device_batch_size':32,'model_tag':spec['base'],
             'mixture':spec['mixture_file'],'embedding_lr':.3,'unembedding_lr':.008,'matrix_lr':.02,
             'scalar_lr':.5,'weight_decay':.28,'warmup_steps':40,'warmdown_ratio':.65,'final_lr_frac':.05}
-        stage = {'stage':'base_train','uid':'base-'+experiment,'model_tag':spec['base'],'step':5040,
-            'tokens':5040*512*1024,'mixture':spec['mixture'],
-            'data':{'pretrain':{s:s+'-fp' for s in spec['mixture']}},'flops':transfer.budget()['inherited_parent']}
+        stage = {'stage':'base_train','uid':'base-'+experiment,'model_tag':spec['base'],'step':steps,
+            'tokens':steps*512*1024,'mixture':spec['mixture'],
+            'data':{'pretrain':{s:s+'-fp' for s in spec['mixture']}},'flops':transfer.budget(base_steps=steps)['inherited_parent']}
         path = Path(spec['mixture_file']);path.parent.mkdir(parents=True,exist_ok=True)
         path.write_text(json.dumps({'sources':spec['mixture']}))
-        return {'step':5040,'model_config':asdict(transfer.build_model({}).config),
+        return {'step':steps,'model_config':asdict(transfer.build_model({}).config),
             'user_config':user,'mixture':spec['mixture'],'compute_ledger':{'stages':[stage],'train_flops':stage['flops']}}
 
     def prefix(self):
@@ -82,21 +83,21 @@ class MixtureTransferTests(unittest.TestCase):
                'optimizer_preflight':{'initial_lrs':actual['initial_lrs'],'optimizer_kinds':actual['optimizer_kinds']},
                'costs':transfer.budget(),'reference_token_balanced':{'rows_sha256':'reference'},
                'observed_reference_costs':transfer.budget()['planned_stage_flops']}
-        metas={transfer.EXPERIMENTS[experiment]['base']:(5040,base)}
+        metas={transfer.EXPERIMENTS[experiment]['base']:(transfer.base_step(experiment),base)}
         parent=base
         stages=[base['compute_ledger']['stages'][0]]
         for i,(tag,step) in enumerate(zip(transfer.tags(experiment),(50,731,53,68))):
             meta=copy.deepcopy(parent)
             parent_source='base' if i==0 else 'sft' if i==1 else 'rl'
             parent_tag=transfer.EXPERIMENTS[experiment]['base'] if i==0 else transfer.tags(experiment)[i-1]
-            parent_step=5040 if i==0 else metas[parent_tag][0]
+            parent_step=transfer.base_step(experiment) if i==0 else metas[parent_tag][0]
             stage={'stage':'sft' if i==0 else 'rl','uid':f'{experiment}-stage-{i}',
                 'parent':f'{parent_source}:{parent_tag}:{parent_step}','model_tag':tag,'step':step,
                 'flops':transfer.budget()['planned_stage_flops'][i]}
             if i==0:
                 stage.update(tokens=50*512*1024,data={'sft':{'gsm8k':'g','mbpp':'m','tinygsm':'t','smoltalk':'s'}},
                              token_balanced=audit['reference_token_balanced'])
-                user=transfer.SFT_ARGS|{'source':'base','model_tag':parent_tag,'model_step':5040,
+                user=transfer.SFT_ARGS|{'source':'base','model_tag':parent_tag,'model_step':parent_step,
                     'output_tag':tag,'load_optimizer':1,'require_optimizer_state':1,
                     'replicate_exp83_control':True,'token_balanced_plan':transfer.PLAN,
                     'prefix_audit_output':str(transfer.prefix_path(experiment))}
@@ -122,7 +123,7 @@ class MixtureTransferTests(unittest.TestCase):
                 patch.object(transfer,'official_result',side_effect=lambda tag,*args:report(.4,metas[tag][1]['compute_ledger']['train_flops'])))
 
     def test_both_designated_bases_and_three_rl_targets(self):
-        self.assertEqual(set(transfer.EXPERIMENTS),{'90','91'})
+        self.assertEqual(set(transfer.EXPERIMENTS),{'90','91','92'})
         self.assertEqual(transfer.TARGETS[1:],(('math',30_000_000),('code',2_500_000),('math',2_500_000)))
         for experiment in transfer.EXPERIMENTS:
             with self.subTest(experiment=experiment):
@@ -151,7 +152,8 @@ class MixtureTransferTests(unittest.TestCase):
             folder.mkdir(parents=True)
             with patch.object(transfer,'reference_chain') as replay:
                 with self.assertRaises(FileNotFoundError):transfer.preflight(self.root,experiment)
-                for name in ('model_005040.pt','meta_005040.json'):(folder/name).write_text('fixture')
+                for name in (f'model_{transfer.base_step(experiment):06d}.pt',f'meta_{transfer.base_step(experiment):06d}.json'):
+                    (folder/name).write_text('fixture')
                 with self.assertRaisesRegex(FileNotFoundError,'optimizer missing'):transfer.preflight(self.root,experiment)
                 replay.assert_not_called()
 
@@ -254,9 +256,9 @@ class MixtureTransferTests(unittest.TestCase):
             self.assertEqual(select(old_tree,candidate,False,'d12_exp82_seed123_base'),select(new_tree,candidate,False,'d12_exp82_seed123_base'))
         self.assertEqual(select(new_tree,'Exp83Control',False,'d12_exp82_seed123_base'),('d12_exp82_seed123_base',5040,50))
         self.assertEqual(select(old_tree,'Exp83Control',True,'d12_exp48_code_heavy_long_base'),select(new_tree,'Exp83Control',True,'d12_exp48_code_heavy_long_base'))
-        for experiment in ('90','91'):
+        for experiment in ('90','91','92'):
             tag=transfer.EXPERIMENTS[experiment]['base']
-            self.assertEqual(select(new_tree,'Exp83Control',True,tag),(tag,5040,50))
+            self.assertEqual(select(new_tree,'Exp83Control',True,tag),(tag,transfer.base_step(experiment),50))
 
     def test_stage_cli_stdout_is_only_integer(self):
         out,err=io.StringIO(),io.StringIO()

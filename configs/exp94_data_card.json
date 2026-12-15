@@ -1,0 +1,12 @@
+{
+  "team": "RN",
+  "notes": "Standard catalog pipeline with exact deduplication and validation decontamination. No model-based selection. Four FineWeb shards train the fixed tokenizer only. Pretraining weights are nominal mixture settings. SFT replays the Exp83 Control plan built from a CPU reconstruction of the first 50 original-loader steps. Fixed RL uses separate 30M math, 2.5M code, 2.5M math and 1M math stages. Targets can be exceeded by the last update.",
+  "sources": [
+    {"name": "finemath", "how_used": "Pretraining, 30% target share."},
+    {"name": "codeparrot", "how_used": "Pretraining, 70% target share."},
+    {"name": "gsm8k", "how_used": "SFT uses the Control supervised-token mix. The separate fixed RL split supplies math problems."},
+    {"name": "mbpp", "how_used": "SFT uses the Control supervised-token mix. The separate fixed RL split supplies code problems."},
+    {"name": "tinygsm", "how_used": "SFT uses the Control supervised-token mix. The separate fixed RL split supplies code problems."},
+    {"name": "smoltalk", "how_used": "Conversation examples in the Control SFT mix."}
+  ]
+}

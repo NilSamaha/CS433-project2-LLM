@@ -60,7 +60,7 @@ def load_training_sources(base_dir):
 
 
 def census(base_dir, tokenizer, *, max_seq_len=1024, device_batch_size=32,
-           batch_size=512, buffer_size=100, progress=False):
+           batch_size=512, buffer_size=100, progress=False, prefix_steps=0):
     if max_seq_len < 1 or device_batch_size < 1 or batch_size % device_batch_size:
         raise ValueError("Invalid packing or batch configuration")
     row_capacity = max_seq_len + 1
@@ -121,6 +121,7 @@ def census(base_dir, tokenizer, *, max_seq_len=1024, device_batch_size=32,
     trained_rows = trained_padding = trained_target_non_loss = 0
     emitted = 0
     threshold_microbatch = None
+    prefix_rows = []
 
     def fetch():
         nonlocal cursor, fetched
@@ -140,6 +141,9 @@ def census(base_dir, tokenizer, *, max_seq_len=1024, device_batch_size=32,
         padding = 0
         for _ in range(device_batch_size):
             row_length = 0
+            capture = len(prefix_rows) < prefix_steps * batch_size
+            if capture:
+                prefix_rows.append([])
             while row_length < row_capacity:
                 while len(buffer) < buffer_size:
                     buffer.append(fetch())
@@ -152,6 +156,8 @@ def census(base_dir, tokenizer, *, max_seq_len=1024, device_batch_size=32,
                     padding += remaining
                     break
                 source, local_index, length, supervised = buffer.pop(best_index)
+                if capture:
+                    prefix_rows[-1].append((SOURCES.index(source), local_index))
                 family_counts[source]["entries"] += 1
                 family_counts[source]["rendered_tokens"] += length
                 family_counts[source]["supervised_tokens"] += supervised
@@ -255,6 +261,28 @@ def census(base_dir, tokenizer, *, max_seq_len=1024, device_batch_size=32,
         "limitations": ["Pass estimates hold the original supervised-token volume fixed; new source mixes change packing and step count.",
                         "The original loader may wrap prefetched examples near exhaustion; no training, validation or test data is read."],
     }
+    if prefix_steps:
+        # Re-render only the consumed prefix. Never include the last prefetch or
+        # claim that these CPU-only data measurements are training diagnostics.
+        from nanochat.sft_prefix_audit import PrefixAudit
+        from nanochat.sft_token_sampler import plan_batch_examples, render_plan_batch
+        if not 0 < prefix_steps <= optimizer_steps or len(prefix_rows) != prefix_steps * batch_size:
+            raise ValueError("Insufficient complete SFT batches for prefix replay")
+        plan = dict(rows=prefix_rows, max_seq_len=max_seq_len, device_batch_size=device_batch_size)
+        audit = PrefixAudit(prefix_steps, prefix_steps, gradient_accumulation)
+        for micro in range(prefix_steps * gradient_accumulation):
+            x, y = render_plan_batch(plan, tasks, tokenizer, micro)
+            audit.enqueue(plan_batch_examples(plan, tasks, tokenizer, micro))
+            audit.consume(x, y)
+        result["prefix_replay"] = {
+            "evidence": "CPU replay of original best-fit training data only",
+            "simulated_steps": prefix_steps, "consumed_microbatches": audit.consumed_microbatches,
+            "target_slots": audit.target_slots, "supervised_targets": audit.supervised_targets,
+            "source_examples": dict(audit.source_examples),
+            "source_supervised_tokens": dict(audit.source_supervised_tokens),
+            "xy_prefix_sha256": audit.prefix.hexdigest(),
+            "data_fingerprints": {s: manifests[s]["fingerprint"] for s in SOURCES},
+        }
     # CustomJSON keeps a lazy file handle for random access. Close it before a
     # fixture directory is removed or the command exits.
     for task in tasks.values():
@@ -267,6 +295,7 @@ def census(base_dir, tokenizer, *, max_seq_len=1024, device_batch_size=32,
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", default="results/exp34_sft_token_census.json")
+    parser.add_argument("--replay-prefix", type=Path, help="Also reconstruct the 50-step Exp82 data prefix on CPU")
     args = parser.parse_args()
     base_dir = os.environ.get("NANOCHAT_BASE_DIR")
     if not base_dir:
@@ -274,12 +303,21 @@ def main():
     output = Path(args.output)
     if output.exists():
         parser.error(f"Refusing to overwrite existing census: {output}")
-    result = census(base_dir, get_tokenizer(), progress=True)
+    if args.replay_prefix and (args.replay_prefix.exists() or args.replay_prefix.resolve() == output.resolve()):
+        parser.error("Prefix replay requires a separate, unused output path")
+    result = census(base_dir, get_tokenizer(), progress=True, prefix_steps=50 if args.replay_prefix else 0)
     digest = hashlib.sha256()
     with (Path(base_dir) / "tokenizer" / "tokenizer.pkl").open("rb") as tokenizer_file:
         for chunk in iter(lambda: tokenizer_file.read(1024 * 1024), b""):
             digest.update(chunk)
     result["tokenizer_sha256"] = digest.hexdigest()
+    if args.replay_prefix:
+        replay = result.pop("prefix_replay")
+        replay["tokenizer_sha256"] = result["tokenizer_sha256"]
+        args.replay_prefix.parent.mkdir(parents=True, exist_ok=True)
+        with args.replay_prefix.open("x", encoding="utf-8") as stream:
+            json.dump(replay, stream, indent=2, sort_keys=True)
+            stream.write("\n")
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(f"Wrote {output}: {result['packing']['optimizer_steps']} simulated steps")

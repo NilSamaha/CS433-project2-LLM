@@ -1,7 +1,7 @@
 """CPU-only, training-split feasibility for one Exp83 SFT treatment and its control.
 
-The reference is the *consumed* Exp82 prefix audit on the cluster. No validation
-examples, model weights, training, or evaluation are used here.
+Use either the historical Exp82 prefix audit or an explicitly labelled CPU replay.
+No validation examples, model weights, training, or evaluation are used here.
 """
 
 import argparse
@@ -19,8 +19,9 @@ STEPS = 50
 SLOTS = STEPS * 512 * 1024
 
 
-def make_targets(audit):
-    if (audit["optimizer_updates"], audit["consumed_microbatches"], audit["target_slots"]) != (50, 800, SLOTS):
+def make_targets(audit, *, replay=False):
+    steps = audit["simulated_steps" if replay else "optimizer_updates"]
+    if (steps, audit["consumed_microbatches"], audit["target_slots"]) != (50, 800, SLOTS):
         raise ValueError("Exp82 audit does not cover exactly 50 consumed SFT updates")
     counts = audit["source_supervised_tokens"]
     if set(counts) != set(SOURCES) or sum(counts.values()) != audit["supervised_targets"]:
@@ -37,10 +38,13 @@ def make_targets(audit):
     return {"Exp83Control": control, "Exp83Treatment": treatment}
 
 
-def make_feasibility(base_dir, audit_path, census_path):
+def make_feasibility(base_dir, audit_path, census_path, *, replay=False):
     audit = json.loads(Path(audit_path).read_text(encoding="utf-8"))
     census = json.loads(Path(census_path).read_text(encoding="utf-8"))
-    if audit.get("model_tag") != "d12_exp82_seed123_sft50" or audit.get("parent") != "base:d12_exp82_seed123_base:5040":
+    if replay:
+        if audit.get("tokenizer_sha256") != census["tokenizer_sha256"] or "optimizer_updates" in audit:
+            raise ValueError("Expected a CPU prefix replay with the current tokenizer")
+    elif audit.get("model_tag") != "d12_exp82_seed123_sft50" or audit.get("parent") != "base:d12_exp82_seed123_base:5040":
         raise ValueError("Expected the completed Exp82 SFT audit and parent")
     if audit.get("data_fingerprints") != {s: census["manifests"][s]["fingerprint"] for s in SOURCES}:
         raise ValueError("Exp82 audit and Exp34 census have different prepared data")
@@ -63,7 +67,7 @@ def make_feasibility(base_dir, audit_path, census_path):
     tokenizer = get_tokenizer()
     metrics = {s: [example_metrics(tokenizer, tasks[s][i], 1025) for i in range(len(tasks[s]))]
                for s in SOURCES}
-    targets = make_targets(audit)
+    targets = make_targets(audit, replay=replay)
     plans = {}
     for name, shares in targets.items():
         plan = build_plan(tasks, tokenizer, shares, steps=STEPS, mbpp_max_passes=12, cache=metrics)
@@ -93,7 +97,8 @@ def make_feasibility(base_dir, audit_path, census_path):
     for task in tasks.values():
         if task._file is not None:
             task._file.close()
-    return {"status": "feasible" if acceptable else "needs_revision", "reference_audit_sha256": sha256_file(audit_path),
+    reference_key = "reference_replay_sha256" if replay else "reference_audit_sha256"
+    return {"status": "feasible" if acceptable else "needs_revision", reference_key: sha256_file(audit_path),
             "reference_xy_prefix_sha256": audit["xy_prefix_sha256"], "reference_supervised_targets": audit["supervised_targets"],
             "reference_source_supervised_tokens": reference, "reference_source_examples": audit["source_examples"],
             "reference_target_slots": audit["target_slots"], "census_sha256": sha256_file(census_path),
@@ -106,14 +111,17 @@ def make_feasibility(base_dir, audit_path, census_path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base-dir", required=True)
-    parser.add_argument("--exp82-audit", default="results/d12_exp82_seed123_sft50.prefix_audit.json")
+    reference = parser.add_mutually_exclusive_group()
+    reference.add_argument("--exp82-audit", default="results/d12_exp82_seed123_sft50.prefix_audit.json")
+    reference.add_argument("--prefix-replay", help="Training-only CPU replay produced by sft_token_census")
     parser.add_argument("--census", default="results/exp34_sft_token_census.json")
     parser.add_argument("--output", default="results/exp83_sft_feasibility.json")
     args = parser.parse_args()
     output = Path(args.output)
     if output.exists():
         parser.error(f"Refusing to overwrite existing feasibility result: {output}")
-    result = make_feasibility(args.base_dir, args.exp82_audit, args.census)
+    result = make_feasibility(args.base_dir, args.prefix_replay or args.exp82_audit, args.census,
+                              replay=args.prefix_replay is not None)
     output.parent.mkdir(parents=True, exist_ok=True)
     with output.open("x", encoding="utf-8") as stream:
         json.dump(result, stream, separators=(",", ":"), sort_keys=True)
@@ -122,6 +130,11 @@ def main():
         print(name, plan["actual_supervised_shares"], "supervised", plan["supervised_target_tokens"],
               "padding", plan["padding_target_tokens"], "MBPP max", plan["exposure"]["mbpp"]["max_exposure"])
     print("Exp83 CPU feasibility:", result["status"], result["differences_fraction"])
+    if args.prefix_replay:
+        print("Replayed input/target SHA256:", result["reference_xy_prefix_sha256"])
+        print("Control inventory SHA256:", result["candidates"]["Exp83Control"]["rows_sha256"])
+    if args.prefix_replay and result["status"] != "feasible":
+        raise SystemExit("Infeasible fresh inventory, stopping before training")
 
 
 if __name__ == "__main__":

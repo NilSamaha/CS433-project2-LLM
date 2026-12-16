@@ -1,0 +1,464 @@
+{
+  "checkpoint": "rl:d12_exp92_seed123_6000_final_math_rl_2p5m:65",
+  "checkpoint_uid": "70aa8db781c74c1e8b0258cc4ad1010d",
+  "parent": "rl:d12_exp92_seed123_6000_code_rl_2p5m:49",
+  "optimizer_updates": 65,
+  "realized_tokens": {
+    "math_tokens": 2533656.0,
+    "code_tokens": 0.0
+  },
+  "new_stage_flops": 2808828425940864.0,
+  "rollout_flops": 619384937334144.0,
+  "cumulative_flops": 2.4922460501624064e+18,
+  "budget_fraction": 0.8307486833874688,
+  "validation_bpb": null,
+  "minimum_validation_bpb": null,
+  "training_reward_updates": [
+    {
+      "step": 1,
+      "domain": "math",
+      "reward_rounded": 0.066,
+      "elapsed_seconds_rounded": 10
+    },
+    {
+      "step": 2,
+      "domain": "math",
+      "reward_rounded": 0.109,
+      "elapsed_seconds_rounded": 14
+    },
+    {
+      "step": 3,
+      "domain": "math",
+      "reward_rounded": 0.176,
+      "elapsed_seconds_rounded": 17
+    },
+    {
+      "step": 4,
+      "domain": "math",
+      "reward_rounded": 0.191,
+      "elapsed_seconds_rounded": 21
+    },
+    {
+      "step": 5,
+      "domain": "math",
+      "reward_rounded": 0.098,
+      "elapsed_seconds_rounded": 24
+    },
+    {
+      "step": 6,
+      "domain": "math",
+      "reward_rounded": 0.109,
+      "elapsed_seconds_rounded": 27
+    },
+    {
+      "step": 7,
+      "domain": "math",
+      "reward_rounded": 0.207,
+      "elapsed_seconds_rounded": 30
+    },
+    {
+      "step": 8,
+      "domain": "math",
+      "reward_rounded": 0.16,
+      "elapsed_seconds_rounded": 33
+    },
+    {
+      "step": 9,
+      "domain": "math",
+      "reward_rounded": 0.172,
+      "elapsed_seconds_rounded": 37
+    },
+    {
+      "step": 10,
+      "domain": "math",
+      "reward_rounded": 0.074,
+      "elapsed_seconds_rounded": 41
+    },
+    {
+      "step": 11,
+      "domain": "math",
+      "reward_rounded": 0.129,
+      "elapsed_seconds_rounded": 44
+    },
+    {
+      "step": 12,
+      "domain": "math",
+      "reward_rounded": 0.164,
+      "elapsed_seconds_rounded": 47
+    },
+    {
+      "step": 13,
+      "domain": "math",
+      "reward_rounded": 0.074,
+      "elapsed_seconds_rounded": 51
+    },
+    {
+      "step": 14,
+      "domain": "math",
+      "reward_rounded": 0.145,
+      "elapsed_seconds_rounded": 54
+    },
+    {
+      "step": 15,
+      "domain": "math",
+      "reward_rounded": 0.113,
+      "elapsed_seconds_rounded": 56
+    },
+    {
+      "step": 16,
+      "domain": "math",
+      "reward_rounded": 0.148,
+      "elapsed_seconds_rounded": 60
+    },
+    {
+      "step": 17,
+      "domain": "math",
+      "reward_rounded": 0.027,
+      "elapsed_seconds_rounded": 63
+    },
+    {
+      "step": 18,
+      "domain": "math",
+      "reward_rounded": 0.234,
+      "elapsed_seconds_rounded": 67
+    },
+    {
+      "step": 19,
+      "domain": "math",
+      "reward_rounded": 0.074,
+      "elapsed_seconds_rounded": 70
+    },
+    {
+      "step": 20,
+      "domain": "math",
+      "reward_rounded": 0.109,
+      "elapsed_seconds_rounded": 73
+    },
+    {
+      "step": 21,
+      "domain": "math",
+      "reward_rounded": 0.082,
+      "elapsed_seconds_rounded": 77
+    },
+    {
+      "step": 22,
+      "domain": "math",
+      "reward_rounded": 0.07,
+      "elapsed_seconds_rounded": 80
+    },
+    {
+      "step": 23,
+      "domain": "math",
+      "reward_rounded": 0.195,
+      "elapsed_seconds_rounded": 84
+    },
+    {
+      "step": 24,
+      "domain": "math",
+      "reward_rounded": 0.129,
+      "elapsed_seconds_rounded": 87
+    },
+    {
+      "step": 25,
+      "domain": "math",
+      "reward_rounded": 0.039,
+      "elapsed_seconds_rounded": 91
+    },
+    {
+      "step": 26,
+      "domain": "math",
+      "reward_rounded": 0.07,
+      "elapsed_seconds_rounded": 94
+    },
+    {
+      "step": 27,
+      "domain": "math",
+      "reward_rounded": 0.102,
+      "elapsed_seconds_rounded": 98
+    },
+    {
+      "step": 28,
+      "domain": "math",
+      "reward_rounded": 0.094,
+      "elapsed_seconds_rounded": 101
+    },
+    {
+      "step": 29,
+      "domain": "math",
+      "reward_rounded": 0.145,
+      "elapsed_seconds_rounded": 105
+    },
+    {
+      "step": 30,
+      "domain": "math",
+      "reward_rounded": 0.23,
+      "elapsed_seconds_rounded": 108
+    },
+    {
+      "step": 31,
+      "domain": "math",
+      "reward_rounded": 0.207,
+      "elapsed_seconds_rounded": 112
+    },
+    {
+      "step": 32,
+      "domain": "math",
+      "reward_rounded": 0.07,
+      "elapsed_seconds_rounded": 115
+    },
+    {
+      "step": 33,
+      "domain": "math",
+      "reward_rounded": 0.129,
+      "elapsed_seconds_rounded": 119
+    },
+    {
+      "step": 34,
+      "domain": "math",
+      "reward_rounded": 0.238,
+      "elapsed_seconds_rounded": 122
+    },
+    {
+      "step": 35,
+      "domain": "math",
+      "reward_rounded": 0.086,
+      "elapsed_seconds_rounded": 126
+    },
+    {
+      "step": 36,
+      "domain": "math",
+      "reward_rounded": 0.191,
+      "elapsed_seconds_rounded": 129
+    },
+    {
+      "step": 37,
+      "domain": "math",
+      "reward_rounded": 0.121,
+      "elapsed_seconds_rounded": 133
+    },
+    {
+      "step": 38,
+      "domain": "math",
+      "reward_rounded": 0.027,
+      "elapsed_seconds_rounded": 136
+    },
+    {
+      "step": 39,
+      "domain": "math",
+      "reward_rounded": 0.195,
+      "elapsed_seconds_rounded": 140
+    },
+    {
+      "step": 40,
+      "domain": "math",
+      "reward_rounded": 0.109,
+      "elapsed_seconds_rounded": 143
+    },
+    {
+      "step": 41,
+      "domain": "math",
+      "reward_rounded": 0.031,
+      "elapsed_seconds_rounded": 147
+    },
+    {
+      "step": 42,
+      "domain": "math",
+      "reward_rounded": 0.113,
+      "elapsed_seconds_rounded": 150
+    },
+    {
+      "step": 43,
+      "domain": "math",
+      "reward_rounded": 0.012,
+      "elapsed_seconds_rounded": 154
+    },
+    {
+      "step": 44,
+      "domain": "math",
+      "reward_rounded": 0.109,
+      "elapsed_seconds_rounded": 158
+    },
+    {
+      "step": 45,
+      "domain": "math",
+      "reward_rounded": 0.066,
+      "elapsed_seconds_rounded": 161
+    },
+    {
+      "step": 46,
+      "domain": "math",
+      "reward_rounded": 0.043,
+      "elapsed_seconds_rounded": 165
+    },
+    {
+      "step": 47,
+      "domain": "math",
+      "reward_rounded": 0.066,
+      "elapsed_seconds_rounded": 168
+    },
+    {
+      "step": 48,
+      "domain": "math",
+      "reward_rounded": 0.145,
+      "elapsed_seconds_rounded": 172
+    },
+    {
+      "step": 49,
+      "domain": "math",
+      "reward_rounded": 0.074,
+      "elapsed_seconds_rounded": 175
+    },
+    {
+      "step": 50,
+      "domain": "math",
+      "reward_rounded": 0.156,
+      "elapsed_seconds_rounded": 179
+    },
+    {
+      "step": 51,
+      "domain": "math",
+      "reward_rounded": 0.059,
+      "elapsed_seconds_rounded": 183
+    },
+    {
+      "step": 52,
+      "domain": "math",
+      "reward_rounded": 0.066,
+      "elapsed_seconds_rounded": 187
+    },
+    {
+      "step": 53,
+      "domain": "math",
+      "reward_rounded": 0.148,
+      "elapsed_seconds_rounded": 190
+    },
+    {
+      "step": 54,
+      "domain": "math",
+      "reward_rounded": 0.047,
+      "elapsed_seconds_rounded": 194
+    },
+    {
+      "step": 55,
+      "domain": "math",
+      "reward_rounded": 0.117,
+      "elapsed_seconds_rounded": 198
+    },
+    {
+      "step": 56,
+      "domain": "math",
+      "reward_rounded": 0.129,
+      "elapsed_seconds_rounded": 201
+    },
+    {
+      "step": 57,
+      "domain": "math",
+      "reward_rounded": 0.07,
+      "elapsed_seconds_rounded": 205
+    },
+    {
+      "step": 58,
+      "domain": "math",
+      "reward_rounded": 0.141,
+      "elapsed_seconds_rounded": 209
+    },
+    {
+      "step": 59,
+      "domain": "math",
+      "reward_rounded": 0.117,
+      "elapsed_seconds_rounded": 212
+    },
+    {
+      "step": 60,
+      "domain": "math",
+      "reward_rounded": 0.078,
+      "elapsed_seconds_rounded": 216
+    },
+    {
+      "step": 61,
+      "domain": "math",
+      "reward_rounded": 0.156,
+      "elapsed_seconds_rounded": 219
+    },
+    {
+      "step": 62,
+      "domain": "math",
+      "reward_rounded": 0.078,
+      "elapsed_seconds_rounded": 223
+    },
+    {
+      "step": 63,
+      "domain": "math",
+      "reward_rounded": 0.02,
+      "elapsed_seconds_rounded": 227
+    },
+    {
+      "step": 64,
+      "domain": "math",
+      "reward_rounded": 0.066,
+      "elapsed_seconds_rounded": 230
+    },
+    {
+      "step": 65,
+      "domain": "math",
+      "reward_rounded": 0.152,
+      "elapsed_seconds_rounded": 234
+    }
+  ],
+  "training_reward_precision": "Fixed logger step means rounded to three decimals",
+  "training_seconds_rounded": 234,
+  "wall_seconds_including_evaluation": 293.9226453304291,
+  "score": 0.2908176347462062,
+  "parent_score": 0.3408483778126635,
+  "score_change_points": -5.003074306645733,
+  "subsets": {
+    "code/mbpp_easy": {
+      "accuracy": 0.02197802197802198,
+      "parent_accuracy": 0.10989010989010989,
+      "change_points": -8.79120879120879
+    },
+    "code/python_math": {
+      "accuracy": 0.26,
+      "parent_accuracy": 0.375,
+      "change_points": -11.5
+    },
+    "math/arithmetic": {
+      "accuracy": 0.65,
+      "parent_accuracy": 0.62,
+      "change_points": 3.0000000000000027
+    },
+    "math/gsm8k_easy": {
+      "accuracy": 0.23129251700680273,
+      "parent_accuracy": 0.2585034013605442,
+      "change_points": -2.72108843537415
+    }
+  },
+  "comparison_to_exp86": {
+    "reference_model": "rl:d12_exp86_exp84_math_rl_2p5m",
+    "reference_score": 0.4115613553113553,
+    "score_change_points": -12.074372056514909,
+    "subsets": {
+      "code/mbpp_easy": {
+        "reference_accuracy": 0.08791208791208792,
+        "accuracy": 0.02197802197802198,
+        "change_points": -6.593406593406594
+      },
+      "code/python_math": {
+        "reference_accuracy": 0.455,
+        "accuracy": 0.26,
+        "change_points": -19.5
+      },
+      "math/arithmetic": {
+        "reference_accuracy": 0.77,
+        "accuracy": 0.65,
+        "change_points": -12.0
+      },
+      "math/gsm8k_easy": {
+        "reference_accuracy": 0.3333333333333333,
+        "accuracy": 0.23129251700680273,
+        "change_points": -10.20408163265306
+      }
+    }
+  },
+  "pipeline_wall_seconds_including_startup": 25341.850263118744
+}

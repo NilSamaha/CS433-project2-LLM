@@ -1,0 +1,1456 @@
+{
+  "parent": "sft:d12_exp92_seed123_6000_control_sft50:50",
+  "parent_metadata": {
+    "step": 50,
+    "val_bpb": 0.4883884612735036,
+    "model_config": {
+      "sequence_len": 1024,
+      "vocab_size": 32768,
+      "n_layer": 12,
+      "n_head": 6,
+      "n_kv_head": 6,
+      "n_embd": 768,
+      "window_pattern": "L"
+    },
+    "user_config": {
+      "run": "dummy",
+      "device_type": "",
+      "source": "base",
+      "model_tag": "d12_exp92_seed123_6000_base",
+      "model_step": 6000,
+      "output_tag": "d12_exp92_seed123_6000_control_sft50",
+      "load_optimizer": 1,
+      "require_optimizer_state": 1,
+      "num_iterations": 50,
+      "stop_after_iterations": null,
+      "prefix_audit_output": "results/exp92.sft_prefix.json",
+      "max_seq_len": 1024,
+      "device_batch_size": 32,
+      "batch_size": 512,
+      "embedding_lr": 0.3,
+      "unembedding_lr": 0.008,
+      "matrix_lr": 0.02,
+      "init_lr_frac": 0.8,
+      "warmup_ratio": 0.0,
+      "warmdown_ratio": 0.5,
+      "final_lr_frac": 0.0,
+      "eval_every": 200,
+      "eval_tokens": 5242880,
+      "val_every": 0,
+      "val_max_problems": 400,
+      "val_suite": "data/val",
+      "save_every": 25,
+      "mixture": "gsm8k:4,mbpp:8,tinygsm:1,smoltalk:1",
+      "curriculum_order": null,
+      "curriculum_seed": 42,
+      "token_balanced_plan": "results/exp83_sft_feasibility.json",
+      "token_balanced_candidate": "Exp83Control",
+      "replicate_exp83_control": true,
+      "token_balanced_record": {
+        "candidate": "Exp83Control",
+        "rows_sha256": "7f497cb24db24df9c3d91d8a53a48efb142398bffc1e6d5d46c61e07941b4d62",
+        "census_sha256": "9be7ff94962615a8da1b47b21c54d6bad0260b5c9d95195f08cd156f08e4adba",
+        "tokenizer_sha256": "38d623aecdf3741068dc96b41bb5c0bac837d480b99cb2c14268a7b0ce90e459",
+        "train_jsonl_sha256": {
+          "gsm8k": "7ff2337ba0f8be1bf39b094031250468a7850dcf8ca030a04e5e2b53ceb8bf78",
+          "mbpp": "957ca1bd5c80aba6d56c7d413de8cd86c2ed11bf78cec74676ac80b4112a127f",
+          "smoltalk": "d2824ac80ab0caf4bc50c25f5de926a49fa6577c2b69d9707285593e77c7c82d",
+          "tinygsm": "0b1d0a20a7f468488bb5f52a3a31e69f051345ba22d44c2b4dfe8cf6c0d6afcd"
+        },
+        "target_shares": {
+          "gsm8k": 0.09031460766596681,
+          "mbpp": 0.010838517085441871,
+          "smoltalk": 0.7882255958372699,
+          "tinygsm": 0.11062127941132138
+        },
+        "actual_supervised_shares": {
+          "gsm8k": 0.0903228965748341,
+          "mbpp": 0.010841444936473724,
+          "smoltalk": 0.7882085444198295,
+          "tinygsm": 0.11062711406886269
+        },
+        "supervised_target_tokens": 19767568,
+        "padding_target_tokens": 362977,
+        "exposure": {
+          "gsm8k": {
+            "examples_used": 7100,
+            "exposure_histogram": {
+              "1": 6,
+              "2": 4253,
+              "3": 2841
+            },
+            "max_exposure": 3,
+            "mean_exposure_among_used_examples": 2.399295774647887,
+            "mean_passes_over_all_unique_examples": 2.399295774647887,
+            "unique_examples": 7100,
+            "zero_supervision_examples_excluded": 0
+          },
+          "mbpp": {
+            "examples_used": 445,
+            "exposure_histogram": {
+              "0": 1,
+              "1": 2,
+              "2": 9,
+              "3": 15,
+              "4": 19,
+              "5": 381,
+              "6": 19
+            },
+            "max_exposure": 6,
+            "mean_exposure_among_used_examples": 4.853932584269663,
+            "mean_passes_over_all_unique_examples": 4.84304932735426,
+            "unique_examples": 446,
+            "zero_supervision_examples_excluded": 0
+          },
+          "smoltalk": {
+            "examples_used": 27273,
+            "exposure_histogram": {
+              "0": 18727,
+              "1": 27273
+            },
+            "max_exposure": 1,
+            "mean_exposure_among_used_examples": 1.0,
+            "mean_passes_over_all_unique_examples": 0.5928913043478261,
+            "unique_examples": 46000,
+            "zero_supervision_examples_excluded": 626
+          },
+          "tinygsm": {
+            "examples_used": 12612,
+            "exposure_histogram": {
+              "0": 8388,
+              "1": 12612
+            },
+            "max_exposure": 1,
+            "mean_exposure_among_used_examples": 1.0,
+            "mean_passes_over_all_unique_examples": 0.6005714285714285,
+            "unique_examples": 21000,
+            "zero_supervision_examples_excluded": 0
+          }
+        }
+      }
+    },
+    "max_seq_len": 1024,
+    "device_batch_size": 32,
+    "batch_size": 512,
+    "total_batch_size": 524288,
+    "token_balanced": {
+      "candidate": "Exp83Control",
+      "rows_sha256": "7f497cb24db24df9c3d91d8a53a48efb142398bffc1e6d5d46c61e07941b4d62",
+      "census_sha256": "9be7ff94962615a8da1b47b21c54d6bad0260b5c9d95195f08cd156f08e4adba",
+      "tokenizer_sha256": "38d623aecdf3741068dc96b41bb5c0bac837d480b99cb2c14268a7b0ce90e459",
+      "train_jsonl_sha256": {
+        "gsm8k": "7ff2337ba0f8be1bf39b094031250468a7850dcf8ca030a04e5e2b53ceb8bf78",
+        "mbpp": "957ca1bd5c80aba6d56c7d413de8cd86c2ed11bf78cec74676ac80b4112a127f",
+        "smoltalk": "d2824ac80ab0caf4bc50c25f5de926a49fa6577c2b69d9707285593e77c7c82d",
+        "tinygsm": "0b1d0a20a7f468488bb5f52a3a31e69f051345ba22d44c2b4dfe8cf6c0d6afcd"
+      },
+      "target_shares": {
+        "gsm8k": 0.09031460766596681,
+        "mbpp": 0.010838517085441871,
+        "smoltalk": 0.7882255958372699,
+        "tinygsm": 0.11062127941132138
+      },
+      "actual_supervised_shares": {
+        "gsm8k": 0.0903228965748341,
+        "mbpp": 0.010841444936473724,
+        "smoltalk": 0.7882085444198295,
+        "tinygsm": 0.11062711406886269
+      },
+      "supervised_target_tokens": 19767568,
+      "padding_target_tokens": 362977,
+      "exposure": {
+        "gsm8k": {
+          "examples_used": 7100,
+          "exposure_histogram": {
+            "1": 6,
+            "2": 4253,
+            "3": 2841
+          },
+          "max_exposure": 3,
+          "mean_exposure_among_used_examples": 2.399295774647887,
+          "mean_passes_over_all_unique_examples": 2.399295774647887,
+          "unique_examples": 7100,
+          "zero_supervision_examples_excluded": 0
+        },
+        "mbpp": {
+          "examples_used": 445,
+          "exposure_histogram": {
+            "0": 1,
+            "1": 2,
+            "2": 9,
+            "3": 15,
+            "4": 19,
+            "5": 381,
+            "6": 19
+          },
+          "max_exposure": 6,
+          "mean_exposure_among_used_examples": 4.853932584269663,
+          "mean_passes_over_all_unique_examples": 4.84304932735426,
+          "unique_examples": 446,
+          "zero_supervision_examples_excluded": 0
+        },
+        "smoltalk": {
+          "examples_used": 27273,
+          "exposure_histogram": {
+            "0": 18727,
+            "1": 27273
+          },
+          "max_exposure": 1,
+          "mean_exposure_among_used_examples": 1.0,
+          "mean_passes_over_all_unique_examples": 0.5928913043478261,
+          "unique_examples": 46000,
+          "zero_supervision_examples_excluded": 626
+        },
+        "tinygsm": {
+          "examples_used": 12612,
+          "exposure_histogram": {
+            "0": 8388,
+            "1": 12612
+          },
+          "max_exposure": 1,
+          "mean_exposure_among_used_examples": 1.0,
+          "mean_passes_over_all_unique_examples": 0.6005714285714285,
+          "unique_examples": 21000,
+          "zero_supervision_examples_excluded": 0
+        }
+      }
+    },
+    "sft_prefix_audit": {
+      "schedule_iterations": 50,
+      "stop_iterations": 50,
+      "grad_accum_steps": 16,
+      "seed": 42,
+      "optimizer_updates": 50,
+      "consumed_microbatches": 800,
+      "prefetched_unconsumed_microbatches": 0,
+      "xy_prefix_sha256": "7cbd4e95f6b2f42f9457e0852e78ba44aa43c7df9ade878690f793d3dd79781b",
+      "sample_multiplicities_sha256": "78866a67bfc4efc96fbe0e48e4e23bd19899c820f1ec33829c7f7dd3a2f3d56d",
+      "source_examples": {
+        "gsm8k": 17035,
+        "mbpp": 2160,
+        "tinygsm": 12612,
+        "smoltalk": 27273
+      },
+      "source_rendered_tokens": {
+        "gsm8k": 3035750,
+        "mbpp": 352259,
+        "tinygsm": 3071837,
+        "smoltalk": 19417177
+      },
+      "source_supervised_tokens": {
+        "gsm8k": 1785464,
+        "mbpp": 214309,
+        "tinygsm": 2186829,
+        "smoltalk": 15580966
+      },
+      "target_slots": 26214400,
+      "supervised_targets": 19767568,
+      "nonloss_targets_including_padding": 6446832,
+      "initial_lrs": [
+        0.0064,
+        0.24,
+        0.12,
+        0.004,
+        0.4,
+        0.16000000000000003,
+        0.016,
+        0.016,
+        0.016,
+        0.016
+      ],
+      "optimizer_kinds": [
+        "adamw",
+        "adamw",
+        "adamw",
+        "adamw",
+        "adamw",
+        "adamw",
+        "muon",
+        "muon",
+        "muon",
+        "muon"
+      ],
+      "rng_state_sha256": "8f80254f58a980489bc779a4ae827e51f76a091ae5f128da9d7e79cd5ab02684",
+      "last_applied_lr_multiplier": 0.0,
+      "checkpoint_boundary_lr_multiplier": 0.0,
+      "steps": [
+        {
+          "step": 1,
+          "applied_lr_multiplier": 1.0,
+          "applied_group_lrs": [
+            0.0064,
+            0.24,
+            0.12,
+            0.004,
+            0.4,
+            0.16000000000000003,
+            0.016,
+            0.016,
+            0.016,
+            0.016
+          ],
+          "theoretical_boundary_lr_multiplier": 1.0,
+          "muon_momentum": 0.85,
+          "xy_sha256": "7d6e9de80f8e8ab84d1ac14f3aeb8d87dccf0860d2cc05d7ea27d03ac728edfd"
+        },
+        {
+          "step": 2,
+          "applied_lr_multiplier": 1.0,
+          "applied_group_lrs": [
+            0.0064,
+            0.24,
+            0.12,
+            0.004,
+            0.4,
+            0.16000000000000003,
+            0.016,
+            0.016,
+            0.016,
+            0.016
+          ],
+          "theoretical_boundary_lr_multiplier": 1.0,
+          "muon_momentum": 0.8503333333333333,
+          "xy_sha256": "9d8816a71d2644041f134153eba64b94b3355f4586a9a1ab088823cdc03311aa"
+        },
+        {
+          "step": 3,
+          "applied_lr_multiplier": 1.0,
+          "applied_group_lrs": [
+            0.0064,
+            0.24,
+            0.12,
+            0.004,
+            0.4,
+            0.16000000000000003,
+            0.016,
+            0.016,
+            0.016,
+            0.016
+          ],
+          "theoretical_boundary_lr_multiplier": 1.0,
+          "muon_momentum": 0.8506666666666666,
+          "xy_sha256": "02c9db5d02cc2c742f176933a78bcde261863c632da6d6c3c326bf831a13833d"
+        },
+        {
+          "step": 4,
+          "applied_lr_multiplier": 1.0,
+          "applied_group_lrs": [
+            0.0064,
+            0.24,
+            0.12,
+            0.004,
+            0.4,
+            0.16000000000000003,
+            0.016,
+            0.016,
+            0.016,
+            0.016
+          ],
+          "theoretical_boundary_lr_multiplier": 1.0,
+          "muon_momentum": 0.851,
+          "xy_sha256": "e50461def1a8ac3785284eb83080a360b08ae52b223b332f3136542d7ad35b25"
+        },
+        {
+          "step": 5,
+          "applied_lr_multiplier": 1.0,
+          "applied_group_lrs": [
+            0.0064,
+            0.24,
+            0.12,
+            0.004,
+            0.4,
+            0.16000000000000003,
+            0.016,
+            0.016,
+            0.016,
+            0.016
+          ],
+          "theoretical_boundary_lr_multiplier": 1.0,
+          "muon_momentum": 0.8513333333333334,
+          "xy_sha256": "8332de83d9f811b777c8c08cc3a94c4532d4dd2c0b14d8745e3c3ed70a6e36b8"
+        },
+        {
+          "step": 6,
+          "applied_lr_multiplier": 1.0,
+          "applied_group_lrs": [
+            0.0064,
+            0.24,
+            0.12,
+            0.004,
+            0.4,
+            0.16000000000000003,
+            0.016,
+            0.016,
+            0.016,
+            0.016
+          ],
+          "theoretical_boundary_lr_multiplier": 1.0,
+          "muon_momentum": 0.8516666666666667,
+          "xy_sha256": "72bdedef03d0d0b4a650405ebd65e60ec3d10403e5419419fbdf2ff690081a49"
+        },
+        {
+          "step": 7,
+          "applied_lr_multiplier": 1.0,
+          "applied_group_lrs": [
+            0.0064,
+            0.24,
+            0.12,
+            0.004,
+            0.4,
+            0.16000000000000003,
+            0.016,
+            0.016,
+            0.016,
+            0.016
+          ],
+          "theoretical_boundary_lr_multiplier": 1.0,
+          "muon_momentum": 0.852,
+          "xy_sha256": "f4af3354feebe50414384f712e1ea2eec5a6abf5c4e4cd416294e3a8de8dc721"
+        },
+        {
+          "step": 8,
+          "applied_lr_multiplier": 1.0,
+          "applied_group_lrs": [
+            0.0064,
+            0.24,
+            0.12,
+            0.004,
+            0.4,
+            0.16000000000000003,
+            0.016,
+            0.016,
+            0.016,
+            0.016
+          ],
+          "theoretical_boundary_lr_multiplier": 1.0,
+          "muon_momentum": 0.8523333333333333,
+          "xy_sha256": "4303072dc461f3778b17a0c395dab624a41546463769483620a08f82aed68c5b"
+        },
+        {
+          "step": 9,
+          "applied_lr_multiplier": 1.0,
+          "applied_group_lrs": [
+            0.0064,
+            0.24,
+            0.12,
+            0.004,
+            0.4,
+            0.16000000000000003,
+            0.016,
+            0.016,
+            0.016,
+            0.016
+          ],
+          "theoretical_boundary_lr_multiplier": 1.0,
+          "muon_momentum": 0.8526666666666667,
+          "xy_sha256": "c93980369b6199b90e130dd1d9900abf3ee55f4e659ff3284506f69beff8f6a7"
+        },
+        {
+          "step": 10,
+          "applied_lr_multiplier": 1.0,
+          "applied_group_lrs": [
+            0.0064,
+            0.24,
+            0.12,
+            0.004,
+            0.4,
+            0.16000000000000003,
+            0.016,
+            0.016,
+            0.016,
+            0.016
+          ],
+          "theoretical_boundary_lr_multiplier": 1.0,
+          "muon_momentum": 0.853,
+          "xy_sha256": "8340ab1a6658a8021020733bdf006d0e887ce64a8088053defc3b10a32d0c6a8"
+        },
+        {
+          "step": 11,
+          "applied_lr_multiplier": 1.0,
+          "applied_group_lrs": [
+            0.0064,
+            0.24,
+            0.12,
+            0.004,
+            0.4,
+            0.16000000000000003,
+            0.016,
+            0.016,
+            0.016,
+            0.016
+          ],
+          "theoretical_boundary_lr_multiplier": 1.0,
+          "muon_momentum": 0.8533333333333333,
+          "xy_sha256": "55e7d8e196c035e6ebc5e0ef30377609f3d30498a2bcb22675f4032934ae58be"
+        },
+        {
+          "step": 12,
+          "applied_lr_multiplier": 1.0,
+          "applied_group_lrs": [
+            0.0064,
+            0.24,
+            0.12,
+            0.004,
+            0.4,
+            0.16000000000000003,
+            0.016,
+            0.016,
+            0.016,
+            0.016
+          ],
+          "theoretical_boundary_lr_multiplier": 1.0,
+          "muon_momentum": 0.8536666666666667,
+          "xy_sha256": "5a8d5c5ae2093c9e09a0c32d9f7998680d1286e9c1ecd9c210308a80941d3ca4"
+        },
+        {
+          "step": 13,
+          "applied_lr_multiplier": 1.0,
+          "applied_group_lrs": [
+            0.0064,
+            0.24,
+            0.12,
+            0.004,
+            0.4,
+            0.16000000000000003,
+            0.016,
+            0.016,
+            0.016,
+            0.016
+          ],
+          "theoretical_boundary_lr_multiplier": 1.0,
+          "muon_momentum": 0.854,
+          "xy_sha256": "1d6b1dea03acdecbb83d2d9e713d9cedad0c376b7232c6b6dd0a45594569a2dd"
+        },
+        {
+          "step": 14,
+          "applied_lr_multiplier": 1.0,
+          "applied_group_lrs": [
+            0.0064,
+            0.24,
+            0.12,
+            0.004,
+            0.4,
+            0.16000000000000003,
+            0.016,
+            0.016,
+            0.016,
+            0.016
+          ],
+          "theoretical_boundary_lr_multiplier": 1.0,
+          "muon_momentum": 0.8543333333333333,
+          "xy_sha256": "d1fbb1f219e3aadb8fe763773e47fd624dc4a2b035c7c98fffd72298a17400c7"
+        },
+        {
+          "step": 15,
+          "applied_lr_multiplier": 1.0,
+          "applied_group_lrs": [
+            0.0064,
+            0.24,
+            0.12,
+            0.004,
+            0.4,
+            0.16000000000000003,
+            0.016,
+            0.016,
+            0.016,
+            0.016
+          ],
+          "theoretical_boundary_lr_multiplier": 1.0,
+          "muon_momentum": 0.8546666666666667,
+          "xy_sha256": "2009623a71cc429fad380dcfeeaed9b744ca2c02bef5a8ca7086b5df0490ea62"
+        },
+        {
+          "step": 16,
+          "applied_lr_multiplier": 1.0,
+          "applied_group_lrs": [
+            0.0064,
+            0.24,
+            0.12,
+            0.004,
+            0.4,
+            0.16000000000000003,
+            0.016,
+            0.016,
+            0.016,
+            0.016
+          ],
+          "theoretical_boundary_lr_multiplier": 1.0,
+          "muon_momentum": 0.855,
+          "xy_sha256": "4a32719ee29a8339c98bb8e6de8065d4d99350092f6db265a602a7523cbd111e"
+        },
+        {
+          "step": 17,
+          "applied_lr_multiplier": 1.0,
+          "applied_group_lrs": [
+            0.0064,
+            0.24,
+            0.12,
+            0.004,
+            0.4,
+            0.16000000000000003,
+            0.016,
+            0.016,
+            0.016,
+            0.016
+          ],
+          "theoretical_boundary_lr_multiplier": 1.0,
+          "muon_momentum": 0.8553333333333333,
+          "xy_sha256": "0f9ea0562b7027210cb125e2b3647e21b9fdf881355308796494a5c55f908182"
+        },
+        {
+          "step": 18,
+          "applied_lr_multiplier": 1.0,
+          "applied_group_lrs": [
+            0.0064,
+            0.24,
+            0.12,
+            0.004,
+            0.4,
+            0.16000000000000003,
+            0.016,
+            0.016,
+            0.016,
+            0.016
+          ],
+          "theoretical_boundary_lr_multiplier": 1.0,
+          "muon_momentum": 0.8556666666666666,
+          "xy_sha256": "ea417fc15e40b6a11e03504ca82835123f43e3844046ad85401da85d9944e0d4"
+        },
+        {
+          "step": 19,
+          "applied_lr_multiplier": 1.0,
+          "applied_group_lrs": [
+            0.0064,
+            0.24,
+            0.12,
+            0.004,
+            0.4,
+            0.16000000000000003,
+            0.016,
+            0.016,
+            0.016,
+            0.016
+          ],
+          "theoretical_boundary_lr_multiplier": 1.0,
+          "muon_momentum": 0.8559999999999999,
+          "xy_sha256": "2f25fb1113d1b64ebba10fda95f37b508a22d7c5ce5ace29f53dc718b296d5a9"
+        },
+        {
+          "step": 20,
+          "applied_lr_multiplier": 1.0,
+          "applied_group_lrs": [
+            0.0064,
+            0.24,
+            0.12,
+            0.004,
+            0.4,
+            0.16000000000000003,
+            0.016,
+            0.016,
+            0.016,
+            0.016
+          ],
+          "theoretical_boundary_lr_multiplier": 1.0,
+          "muon_momentum": 0.8563333333333333,
+          "xy_sha256": "38bc70c1da62a61a18c21c0b348e38bec0a54afc59489333ce070545a7bed3e6"
+        },
+        {
+          "step": 21,
+          "applied_lr_multiplier": 1.0,
+          "applied_group_lrs": [
+            0.0064,
+            0.24,
+            0.12,
+            0.004,
+            0.4,
+            0.16000000000000003,
+            0.016,
+            0.016,
+            0.016,
+            0.016
+          ],
+          "theoretical_boundary_lr_multiplier": 1.0,
+          "muon_momentum": 0.8566666666666667,
+          "xy_sha256": "ef44cf677f30f6311f20f92e78c74a4adf9d200ec5de4f129986d32d1cc23923"
+        },
+        {
+          "step": 22,
+          "applied_lr_multiplier": 1.0,
+          "applied_group_lrs": [
+            0.0064,
+            0.24,
+            0.12,
+            0.004,
+            0.4,
+            0.16000000000000003,
+            0.016,
+            0.016,
+            0.016,
+            0.016
+          ],
+          "theoretical_boundary_lr_multiplier": 1.0,
+          "muon_momentum": 0.857,
+          "xy_sha256": "8555480310761319152c476c294d01230e8176a92e64688d2b35394ffe0246b2"
+        },
+        {
+          "step": 23,
+          "applied_lr_multiplier": 1.0,
+          "applied_group_lrs": [
+            0.0064,
+            0.24,
+            0.12,
+            0.004,
+            0.4,
+            0.16000000000000003,
+            0.016,
+            0.016,
+            0.016,
+            0.016
+          ],
+          "theoretical_boundary_lr_multiplier": 1.0,
+          "muon_momentum": 0.8573333333333333,
+          "xy_sha256": "f3ac90bdbcdd428a95e7ab4491af51d7ec41538b4afeaa6cd187b2eab76b6cc8"
+        },
+        {
+          "step": 24,
+          "applied_lr_multiplier": 1.0,
+          "applied_group_lrs": [
+            0.0064,
+            0.24,
+            0.12,
+            0.004,
+            0.4,
+            0.16000000000000003,
+            0.016,
+            0.016,
+            0.016,
+            0.016
+          ],
+          "theoretical_boundary_lr_multiplier": 1.0,
+          "muon_momentum": 0.8576666666666666,
+          "xy_sha256": "efdc0b85c5d5a72fe8a609917cf2c86f5c69bf97f113259d6ea2ac330e8db4e3"
+        },
+        {
+          "step": 25,
+          "applied_lr_multiplier": 0.9975,
+          "applied_group_lrs": [
+            0.006384000000000001,
+            0.2394,
+            0.1197,
+            0.0039900000000000005,
+            0.399,
+            0.15960000000000005,
+            0.015960000000000002,
+            0.015960000000000002,
+            0.015960000000000002,
+            0.015960000000000002
+          ],
+          "theoretical_boundary_lr_multiplier": 1.0,
+          "muon_momentum": 0.858,
+          "xy_sha256": "5513701bf1680ed7c37912e11d0a0b3ea635691dc25069ffef8092341f6270d7"
+        },
+        {
+          "step": 26,
+          "applied_lr_multiplier": 0.9575,
+          "applied_group_lrs": [
+            0.006128000000000001,
+            0.2298,
+            0.1149,
+            0.00383,
+            0.383,
+            0.15320000000000003,
+            0.01532,
+            0.01532,
+            0.01532,
+            0.01532
+          ],
+          "theoretical_boundary_lr_multiplier": 0.96,
+          "muon_momentum": 0.8583333333333332,
+          "xy_sha256": "cfb1451b47a89a5da68c1a3ef05b1482ce2550df16e8567378092cd3b71a4c87"
+        },
+        {
+          "step": 27,
+          "applied_lr_multiplier": 0.9175,
+          "applied_group_lrs": [
+            0.0058720000000000005,
+            0.22019999999999998,
+            0.11009999999999999,
+            0.00367,
+            0.367,
+            0.1468,
+            0.01468,
+            0.01468,
+            0.01468,
+            0.01468
+          ],
+          "theoretical_boundary_lr_multiplier": 0.9199999999999999,
+          "muon_momentum": 0.8586666666666667,
+          "xy_sha256": "354402ee40586b39da22bb61da7466223c4f2f66d852e9d59eec2e1924e4944a"
+        },
+        {
+          "step": 28,
+          "applied_lr_multiplier": 0.8775,
+          "applied_group_lrs": [
+            0.005616,
+            0.21059999999999998,
+            0.10529999999999999,
+            0.0035099999999999997,
+            0.351,
+            0.14040000000000002,
+            0.014039999999999999,
+            0.014039999999999999,
+            0.014039999999999999,
+            0.014039999999999999
+          ],
+          "theoretical_boundary_lr_multiplier": 0.8799999999999999,
+          "muon_momentum": 0.859,
+          "xy_sha256": "535a2d609c832aaedae32a8eba1d775fb0455dfb62ba337350e1801dda16776c"
+        },
+        {
+          "step": 29,
+          "applied_lr_multiplier": 0.8374999999999999,
+          "applied_group_lrs": [
+            0.005359999999999999,
+            0.20099999999999998,
+            0.10049999999999999,
+            0.0033499999999999997,
+            0.33499999999999996,
+            0.134,
+            0.013399999999999999,
+            0.013399999999999999,
+            0.013399999999999999,
+            0.013399999999999999
+          ],
+          "theoretical_boundary_lr_multiplier": 0.8400000000000001,
+          "muon_momentum": 0.8593333333333333,
+          "xy_sha256": "4cca172c44fe4e04ef31a6fe85b69d1245de23090bd01840ede9539ef2212ccd"
+        },
+        {
+          "step": 30,
+          "applied_lr_multiplier": 0.7975000000000001,
+          "applied_group_lrs": [
+            0.005104000000000001,
+            0.19140000000000001,
+            0.09570000000000001,
+            0.0031900000000000006,
+            0.31900000000000006,
+            0.12760000000000005,
+            0.012760000000000002,
+            0.012760000000000002,
+            0.012760000000000002,
+            0.012760000000000002
+          ],
+          "theoretical_boundary_lr_multiplier": 0.8,
+          "muon_momentum": 0.8596666666666666,
+          "xy_sha256": "0a243747f7fb9c64b33450440cb17615706f8812acf6548016a7935cee667a47"
+        },
+        {
+          "step": 31,
+          "applied_lr_multiplier": 0.7575000000000001,
+          "applied_group_lrs": [
+            0.004848000000000001,
+            0.18180000000000002,
+            0.09090000000000001,
+            0.00303,
+            0.30300000000000005,
+            0.12120000000000003,
+            0.01212,
+            0.01212,
+            0.01212,
+            0.01212
+          ],
+          "theoretical_boundary_lr_multiplier": 0.76,
+          "muon_momentum": 0.86,
+          "xy_sha256": "3a0f65be37428cedc9ea8a8db6f5b1e79e72a89ea552fb58234405c470f8d2c7"
+        },
+        {
+          "step": 32,
+          "applied_lr_multiplier": 0.7175,
+          "applied_group_lrs": [
+            0.004592000000000001,
+            0.1722,
+            0.0861,
+            0.00287,
+            0.28700000000000003,
+            0.11480000000000003,
+            0.01148,
+            0.01148,
+            0.01148,
+            0.01148
+          ],
+          "theoretical_boundary_lr_multiplier": 0.72,
+          "muon_momentum": 0.8603333333333333,
+          "xy_sha256": "cabf7d0ead1f6c16d34a232e4bf07005e01d76f34c314ac323211db1ade574a6"
+        },
+        {
+          "step": 33,
+          "applied_lr_multiplier": 0.6775,
+          "applied_group_lrs": [
+            0.0043360000000000004,
+            0.1626,
+            0.0813,
+            0.00271,
+            0.271,
+            0.10840000000000002,
+            0.01084,
+            0.01084,
+            0.01084,
+            0.01084
+          ],
+          "theoretical_boundary_lr_multiplier": 0.6799999999999999,
+          "muon_momentum": 0.8606666666666667,
+          "xy_sha256": "77f744b5dfeb8a4d7c3f253b7e38f8a8ab9f8f1bb191d82acfcd803e18c7316f"
+        },
+        {
+          "step": 34,
+          "applied_lr_multiplier": 0.6375,
+          "applied_group_lrs": [
+            0.00408,
+            0.153,
+            0.0765,
+            0.0025499999999999997,
+            0.255,
+            0.10200000000000001,
+            0.010199999999999999,
+            0.010199999999999999,
+            0.010199999999999999,
+            0.010199999999999999
+          ],
+          "theoretical_boundary_lr_multiplier": 0.6399999999999999,
+          "muon_momentum": 0.861,
+          "xy_sha256": "e2977f3121ffe543d8df36eb3660bfb60de12cfb990d444bd503b184a3d64a08"
+        },
+        {
+          "step": 35,
+          "applied_lr_multiplier": 0.5974999999999999,
+          "applied_group_lrs": [
+            0.0038239999999999997,
+            0.14339999999999997,
+            0.07169999999999999,
+            0.0023899999999999998,
+            0.239,
+            0.0956,
+            0.009559999999999999,
+            0.009559999999999999,
+            0.009559999999999999,
+            0.009559999999999999
+          ],
+          "theoretical_boundary_lr_multiplier": 0.6000000000000001,
+          "muon_momentum": 0.8613333333333334,
+          "xy_sha256": "0ae0463b6f7277e42567c28d86213fa19eab36d37006d8ca75b2474bc6b86540"
+        },
+        {
+          "step": 36,
+          "applied_lr_multiplier": 0.5575000000000001,
+          "applied_group_lrs": [
+            0.003568000000000001,
+            0.13380000000000003,
+            0.06690000000000002,
+            0.0022300000000000006,
+            0.22300000000000006,
+            0.08920000000000003,
+            0.008920000000000003,
+            0.008920000000000003,
+            0.008920000000000003,
+            0.008920000000000003
+          ],
+          "theoretical_boundary_lr_multiplier": 0.56,
+          "muon_momentum": 0.8616666666666666,
+          "xy_sha256": "fd998b3a4b887de93480495be3af7418704058b329c0fa0d72810f16bfacda42"
+        },
+        {
+          "step": 37,
+          "applied_lr_multiplier": 0.5175000000000001,
+          "applied_group_lrs": [
+            0.0033120000000000007,
+            0.12420000000000002,
+            0.06210000000000001,
+            0.0020700000000000002,
+            0.20700000000000005,
+            0.08280000000000003,
+            0.008280000000000001,
+            0.008280000000000001,
+            0.008280000000000001,
+            0.008280000000000001
+          ],
+          "theoretical_boundary_lr_multiplier": 0.52,
+          "muon_momentum": 0.862,
+          "xy_sha256": "4d08e3ea734e14b58e20b2dd747bb916d28e9b769d67f570ae397d1f62e7ea64"
+        },
+        {
+          "step": 38,
+          "applied_lr_multiplier": 0.47750000000000004,
+          "applied_group_lrs": [
+            0.0030560000000000006,
+            0.11460000000000001,
+            0.057300000000000004,
+            0.0019100000000000002,
+            0.19100000000000003,
+            0.07640000000000002,
+            0.007640000000000001,
+            0.007640000000000001,
+            0.007640000000000001,
+            0.007640000000000001
+          ],
+          "theoretical_boundary_lr_multiplier": 0.48,
+          "muon_momentum": 0.8623333333333333,
+          "xy_sha256": "886443a1b6b921d06106b308f35e0f73da8f8099f1592efa48ab8d20403c7933"
+        },
+        {
+          "step": 39,
+          "applied_lr_multiplier": 0.4375,
+          "applied_group_lrs": [
+            0.0028,
+            0.105,
+            0.0525,
+            0.00175,
+            0.17500000000000002,
+            0.07,
+            0.007,
+            0.007,
+            0.007,
+            0.007
+          ],
+          "theoretical_boundary_lr_multiplier": 0.43999999999999995,
+          "muon_momentum": 0.8626666666666666,
+          "xy_sha256": "61a88dd1990ff91fedce70b2e9d4534789bd555d6ad6179e1525eabb63f071ae"
+        },
+        {
+          "step": 40,
+          "applied_lr_multiplier": 0.39749999999999996,
+          "applied_group_lrs": [
+            0.002544,
+            0.09539999999999998,
+            0.04769999999999999,
+            0.0015899999999999998,
+            0.159,
+            0.0636,
+            0.006359999999999999,
+            0.006359999999999999,
+            0.006359999999999999,
+            0.006359999999999999
+          ],
+          "theoretical_boundary_lr_multiplier": 0.3999999999999999,
+          "muon_momentum": 0.863,
+          "xy_sha256": "40264e57e647b1d1909d6f5be00eeecc1c09f78860248a6a0f41f2da68b6711f"
+        },
+        {
+          "step": 41,
+          "applied_lr_multiplier": 0.35749999999999993,
+          "applied_group_lrs": [
+            0.0022879999999999997,
+            0.08579999999999997,
+            0.04289999999999999,
+            0.0014299999999999998,
+            0.143,
+            0.0572,
+            0.005719999999999999,
+            0.005719999999999999,
+            0.005719999999999999,
+            0.005719999999999999
+          ],
+          "theoretical_boundary_lr_multiplier": 0.3600000000000001,
+          "muon_momentum": 0.8633333333333333,
+          "xy_sha256": "1a45526a8844656e28d3e9c0b70fa9dcda620104d4f431af1f3d3bee0118f0db"
+        },
+        {
+          "step": 42,
+          "applied_lr_multiplier": 0.3174999999999999,
+          "applied_group_lrs": [
+            0.0020319999999999995,
+            0.07619999999999998,
+            0.03809999999999999,
+            0.0012699999999999996,
+            0.12699999999999997,
+            0.05079999999999999,
+            0.005079999999999999,
+            0.005079999999999999,
+            0.005079999999999999,
+            0.005079999999999999
+          ],
+          "theoretical_boundary_lr_multiplier": 0.32000000000000006,
+          "muon_momentum": 0.8636666666666666,
+          "xy_sha256": "a81029826d030cab5c28fd9458e04e92ac9334224eedf517cfac03c30d41cfb4"
+        },
+        {
+          "step": 43,
+          "applied_lr_multiplier": 0.2775000000000001,
+          "applied_group_lrs": [
+            0.0017760000000000007,
+            0.06660000000000002,
+            0.03330000000000001,
+            0.0011100000000000003,
+            0.11100000000000004,
+            0.04440000000000002,
+            0.004440000000000001,
+            0.004440000000000001,
+            0.004440000000000001,
+            0.004440000000000001
+          ],
+          "theoretical_boundary_lr_multiplier": 0.28,
+          "muon_momentum": 0.864,
+          "xy_sha256": "ad7cc4f6c7f24168d28c40a00aa71172e1cac910a4b1d54fbb3012d3021dd8e7"
+        },
+        {
+          "step": 44,
+          "applied_lr_multiplier": 0.23750000000000004,
+          "applied_group_lrs": [
+            0.0015200000000000003,
+            0.05700000000000001,
+            0.028500000000000004,
+            0.0009500000000000002,
+            0.09500000000000003,
+            0.03800000000000001,
+            0.003800000000000001,
+            0.003800000000000001,
+            0.003800000000000001,
+            0.003800000000000001
+          ],
+          "theoretical_boundary_lr_multiplier": 0.24,
+          "muon_momentum": 0.8643333333333333,
+          "xy_sha256": "e59b8e76d62f94940d1c386ef32b8062eec5214dddf39a6fedbd97fe0d075aae"
+        },
+        {
+          "step": 45,
+          "applied_lr_multiplier": 0.1975,
+          "applied_group_lrs": [
+            0.0012640000000000001,
+            0.0474,
+            0.0237,
+            0.00079,
+            0.07900000000000001,
+            0.03160000000000001,
+            0.00316,
+            0.00316,
+            0.00316,
+            0.00316
+          ],
+          "theoretical_boundary_lr_multiplier": 0.19999999999999996,
+          "muon_momentum": 0.8646666666666666,
+          "xy_sha256": "910d4662bdada316fa889ed58f9e8db2012a5d2aebb38c4736fe477911cffcc6"
+        },
+        {
+          "step": 46,
+          "applied_lr_multiplier": 0.15749999999999997,
+          "applied_group_lrs": [
+            0.0010079999999999998,
+            0.03779999999999999,
+            0.018899999999999997,
+            0.0006299999999999999,
+            0.06299999999999999,
+            0.0252,
+            0.0025199999999999997,
+            0.0025199999999999997,
+            0.0025199999999999997,
+            0.0025199999999999997
+          ],
+          "theoretical_boundary_lr_multiplier": 0.15999999999999992,
+          "muon_momentum": 0.8649999999999999,
+          "xy_sha256": "8f9168a92a8da88a1a15380adb77b29b9cce021c6ec2e2af5e8379cd69d38224"
+        },
+        {
+          "step": 47,
+          "applied_lr_multiplier": 0.11749999999999994,
+          "applied_group_lrs": [
+            0.0007519999999999996,
+            0.028199999999999985,
+            0.014099999999999993,
+            0.00046999999999999977,
+            0.04699999999999998,
+            0.018799999999999994,
+            0.001879999999999999,
+            0.001879999999999999,
+            0.001879999999999999,
+            0.001879999999999999
+          ],
+          "theoretical_boundary_lr_multiplier": 0.1200000000000001,
+          "muon_momentum": 0.8653333333333333,
+          "xy_sha256": "e606464672d194a70a76ed6c7b6712c33738dbeccb32aa9d26210d8e702c63f0"
+        },
+        {
+          "step": 48,
+          "applied_lr_multiplier": 0.0774999999999999,
+          "applied_group_lrs": [
+            0.0004959999999999994,
+            0.018599999999999974,
+            0.009299999999999987,
+            0.0003099999999999996,
+            0.03099999999999996,
+            0.012399999999999987,
+            0.0012399999999999985,
+            0.0012399999999999985,
+            0.0012399999999999985,
+            0.0012399999999999985
+          ],
+          "theoretical_boundary_lr_multiplier": 0.08000000000000007,
+          "muon_momentum": 0.8656666666666666,
+          "xy_sha256": "8dcadb1cd76052c60cc6bf31a2e751f1652c8eb92fa411469a41e63786835953"
+        },
+        {
+          "step": 49,
+          "applied_lr_multiplier": 0.03750000000000009,
+          "applied_group_lrs": [
+            0.00024000000000000058,
+            0.00900000000000002,
+            0.00450000000000001,
+            0.00015000000000000037,
+            0.015000000000000036,
+            0.006000000000000016,
+            0.0006000000000000015,
+            0.0006000000000000015,
+            0.0006000000000000015,
+            0.0006000000000000015
+          ],
+          "theoretical_boundary_lr_multiplier": 0.040000000000000036,
+          "muon_momentum": 0.866,
+          "xy_sha256": "94e5e7feca07362083c9c81dfc85fdadcd44e51f5c2d3fd4b5b20b51c8630cb9"
+        },
+        {
+          "step": 50,
+          "applied_lr_multiplier": 0.0,
+          "applied_group_lrs": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "theoretical_boundary_lr_multiplier": 0.0,
+          "muon_momentum": 0.8663333333333333,
+          "xy_sha256": "74a44eadb90d3c6099f24e7b64da4af0a2a915f5f5bd14062d08d715f123c995"
+        }
+      ]
+    },
+    "compute_ledger": {
+      "stages": [
+        {
+          "uid": "af5c99fb0acf4851ab9e9ed8c7164168",
+          "stage": "base_train",
+          "flops": 2.434327350607872e+18,
+          "finished_at": "2026-12-11T06:26:21+00:00",
+          "run": "dummy",
+          "model_tag": "d12_exp92_seed123_6000_base",
+          "step": 6000,
+          "tokens": 3145728000,
+          "mixture": {
+            "finemath": 0.3,
+            "codeparrot": 0.7
+          },
+          "init_from": null,
+          "data": {
+            "pretrain": {
+              "finemath": "2cd302154afc1b83ad264cef2eab58b323314c8a9f0c9dc3f139d2a213fbd0f1",
+              "codeparrot": "22f719bf4f29a0a958f22345d932714720bfa545559d970f3c5ac4220df5fa3d"
+            }
+          }
+        },
+        {
+          "uid": "e99c31dffbc74b67aa6f3050e4aea7eb",
+          "stage": "sft",
+          "flops": 2.02860612550656e+16,
+          "finished_at": "2026-12-11T06:34:30+00:00",
+          "run": "dummy",
+          "model_tag": "d12_exp92_seed123_6000_control_sft50",
+          "step": 50,
+          "tokens": 26214400,
+          "mixture": "token_balanced:Exp83Control",
+          "parent": "base:d12_exp92_seed123_6000_base:6000",
+          "token_balanced": {
+            "candidate": "Exp83Control",
+            "rows_sha256": "7f497cb24db24df9c3d91d8a53a48efb142398bffc1e6d5d46c61e07941b4d62",
+            "census_sha256": "9be7ff94962615a8da1b47b21c54d6bad0260b5c9d95195f08cd156f08e4adba",
+            "tokenizer_sha256": "38d623aecdf3741068dc96b41bb5c0bac837d480b99cb2c14268a7b0ce90e459",
+            "train_jsonl_sha256": {
+              "gsm8k": "7ff2337ba0f8be1bf39b094031250468a7850dcf8ca030a04e5e2b53ceb8bf78",
+              "mbpp": "957ca1bd5c80aba6d56c7d413de8cd86c2ed11bf78cec74676ac80b4112a127f",
+              "smoltalk": "d2824ac80ab0caf4bc50c25f5de926a49fa6577c2b69d9707285593e77c7c82d",
+              "tinygsm": "0b1d0a20a7f468488bb5f52a3a31e69f051345ba22d44c2b4dfe8cf6c0d6afcd"
+            },
+            "target_shares": {
+              "gsm8k": 0.09031460766596681,
+              "mbpp": 0.010838517085441871,
+              "smoltalk": 0.7882255958372699,
+              "tinygsm": 0.11062127941132138
+            },
+            "actual_supervised_shares": {
+              "gsm8k": 0.0903228965748341,
+              "mbpp": 0.010841444936473724,
+              "smoltalk": 0.7882085444198295,
+              "tinygsm": 0.11062711406886269
+            },
+            "supervised_target_tokens": 19767568,
+            "padding_target_tokens": 362977,
+            "exposure": {
+              "gsm8k": {
+                "examples_used": 7100,
+                "exposure_histogram": {
+                  "1": 6,
+                  "2": 4253,
+                  "3": 2841
+                },
+                "max_exposure": 3,
+                "mean_exposure_among_used_examples": 2.399295774647887,
+                "mean_passes_over_all_unique_examples": 2.399295774647887,
+                "unique_examples": 7100,
+                "zero_supervision_examples_excluded": 0
+              },
+              "mbpp": {
+                "examples_used": 445,
+                "exposure_histogram": {
+                  "0": 1,
+                  "1": 2,
+                  "2": 9,
+                  "3": 15,
+                  "4": 19,
+                  "5": 381,
+                  "6": 19
+                },
+                "max_exposure": 6,
+                "mean_exposure_among_used_examples": 4.853932584269663,
+                "mean_passes_over_all_unique_examples": 4.84304932735426,
+                "unique_examples": 446,
+                "zero_supervision_examples_excluded": 0
+              },
+              "smoltalk": {
+                "examples_used": 27273,
+                "exposure_histogram": {
+                  "0": 18727,
+                  "1": 27273
+                },
+                "max_exposure": 1,
+                "mean_exposure_among_used_examples": 1.0,
+                "mean_passes_over_all_unique_examples": 0.5928913043478261,
+                "unique_examples": 46000,
+                "zero_supervision_examples_excluded": 626
+              },
+              "tinygsm": {
+                "examples_used": 12612,
+                "exposure_histogram": {
+                  "0": 8388,
+                  "1": 12612
+                },
+                "max_exposure": 1,
+                "mean_exposure_among_used_examples": 1.0,
+                "mean_passes_over_all_unique_examples": 0.6005714285714285,
+                "unique_examples": 21000,
+                "zero_supervision_examples_excluded": 0
+              }
+            }
+          },
+          "data": {
+            "sft": {
+              "gsm8k": "041b5f20507a8f447a021ada64493c105b7c96fd91b3abf44a9832dcd827b3ab",
+              "mbpp": "b141a30b4cec0defb7fec941a2a3d7422d151e35770f4956205a0cedae0f0bb5",
+              "tinygsm": "43de51a8a38ac33bfb14b5d566c893bc031a7ac620902ba3e3d7d7c81ec7f29a",
+              "smoltalk": "68317451f44f37d45d52f12f55f98c65e91dac25763859561b9896b30c74a0bb"
+            }
+          }
+        }
+      ],
+      "train_flops": 2.4546134118629376e+18
+    }
+  },
+  "parent_report": {
+    "model": "sft:d12_exp92_seed123_6000_control_sft50:50",
+    "config": {
+      "num_samples": 1,
+      "temperature": 0.0,
+      "top_k": 50,
+      "max_new_tokens": 512,
+      "math_aggregation": "first",
+      "code_selection": "first"
+    },
+    "suite": "data/val",
+    "summary": {
+      "subsets": {
+        "code/mbpp_easy": {
+          "n": 91,
+          "accuracy": 0.12087912087912088
+        },
+        "code/python_math": {
+          "n": 200,
+          "accuracy": 0.39
+        },
+        "math/arithmetic": {
+          "n": 200,
+          "accuracy": 0.105
+        },
+        "math/gsm8k_easy": {
+          "n": 147,
+          "accuracy": 0.1564625850340136
+        }
+      },
+      "families": {
+        "code": 0.25543956043956045,
+        "math": 0.1307312925170068
+      },
+      "final_score": 0.19308542647828364,
+      "num_problems": 638,
+      "inference_tokens_per_problem": {
+        "mean": 192.83072100313478,
+        "max": 648,
+        "allowance": 16384,
+        "over_allowance": 0
+      },
+      "inference_flops_per_problem": 43530920748.18809
+    },
+    "budget": {
+      "budget_flops": 3e+18,
+      "pretrain_flops": 2.434327350607872e+18,
+      "sft_flops": 2.02860612550656e+16,
+      "rl_flops": 0.0,
+      "total_flops": 2.4546134118629376e+18,
+      "fraction_of_budget": 0.8182044706209792,
+      "within_budget": true,
+      "data_flops": 0.0
+    }
+  },
+  "started_unix": 1796970934.5357602,
+  "parent_sha256": {
+    "/scratch/samaha/nanochat/chatsft_checkpoints/d12_exp92_seed123_6000_control_sft50/model_000050.pt": "ed11d170b6682e8da647ff8dc8d636a873581e22d1a9dfaab8a7ad3430a08fdd",
+    "/scratch/samaha/nanochat/chatsft_checkpoints/d12_exp92_seed123_6000_control_sft50/meta_000050.json": "ea5016e171ad47aa2a2558ca2924625687bec5855059139035c353fb627931d6"
+  },
+  "costs": {
+    "inherited_parent": 2.4546134118629376e+18,
+    "planned_stage_flops": [
+      20286061255065600,
+      3.1340998872e+16,
+      2611749906000000.0,
+      2611749906000000.0
+    ],
+    "guarded_stage_flops": [
+      20286061255065600,
+      3.826992234740411e+16,
+      3223740375929145.5,
+      3134099887200000.0
+    ],
+    "projected_total": 2.491177910546938e+18,
+    "guarded_total": 2.499241174473471e+18,
+    "incremental_exploration": 3.6564498684e+16,
+    "by_stage": [
+      {
+        "kind": "math",
+        "planned_increment": 3.1340998872e+16,
+        "projected_cumulative": 2.4859544107349376e+18,
+        "budget_percent": 82.86514702449793
+      },
+      {
+        "kind": "code",
+        "planned_increment": 2611749906000000.0,
+        "projected_cumulative": 2.4885661606409375e+18,
+        "budget_percent": 82.95220535469791
+      },
+      {
+        "kind": "final_math",
+        "planned_increment": 2611749906000000.0,
+        "projected_cumulative": 2.4911779105469373e+18,
+        "budget_percent": 83.0392636848979
+      }
+    ]
+  }
+}

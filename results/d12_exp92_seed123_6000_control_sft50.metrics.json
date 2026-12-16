@@ -1,0 +1,72 @@
+{
+  "checkpoint": "sft:d12_exp92_seed123_6000_control_sft50:50",
+  "checkpoint_uid": "e99c31dffbc74b67aa6f3050e4aea7eb",
+  "parent": "base:d12_exp92_seed123_6000_base:6000",
+  "optimizer_updates": 50,
+  "realized_tokens": {
+    "tokens": 26214400
+  },
+  "new_stage_flops": 2.02860612550656e+16,
+  "rollout_flops": null,
+  "cumulative_flops": 2.4546134118629376e+18,
+  "budget_fraction": 0.8182044706209792,
+  "validation_bpb": 0.4883884612735036,
+  "minimum_validation_bpb": 0.4884,
+  "training_reward_updates": [],
+  "training_reward_precision": "Fixed logger step means rounded to three decimals",
+  "training_seconds_rounded": 132.0,
+  "wall_seconds_including_evaluation": 327.8913562297821,
+  "score": 0.19308542647828364,
+  "parent_score": null,
+  "score_change_points": null,
+  "subsets": {
+    "code/mbpp_easy": {
+      "accuracy": 0.12087912087912088,
+      "parent_accuracy": null,
+      "change_points": null
+    },
+    "code/python_math": {
+      "accuracy": 0.39,
+      "parent_accuracy": null,
+      "change_points": null
+    },
+    "math/arithmetic": {
+      "accuracy": 0.105,
+      "parent_accuracy": null,
+      "change_points": null
+    },
+    "math/gsm8k_easy": {
+      "accuracy": 0.1564625850340136,
+      "parent_accuracy": null,
+      "change_points": null
+    }
+  },
+  "comparison_to_exp86": {
+    "reference_model": "sft:d12_exp83_control_sft50:50",
+    "reference_score": 0.17703819989534275,
+    "score_change_points": 1.6047226582940888,
+    "subsets": {
+      "code/mbpp_easy": {
+        "reference_accuracy": 0.0989010989010989,
+        "accuracy": 0.12087912087912088,
+        "change_points": 2.1978021978021984
+      },
+      "code/python_math": {
+        "reference_accuracy": 0.3,
+        "accuracy": 0.39,
+        "change_points": 9.000000000000002
+      },
+      "math/arithmetic": {
+        "reference_accuracy": 0.18,
+        "accuracy": 0.105,
+        "change_points": -7.5
+      },
+      "math/gsm8k_easy": {
+        "reference_accuracy": 0.1292517006802721,
+        "accuracy": 0.1564625850340136,
+        "change_points": 2.72108843537415
+      }
+    }
+  },
+  "pipeline_wall_seconds_including_startup": 21526.998295783997
+}

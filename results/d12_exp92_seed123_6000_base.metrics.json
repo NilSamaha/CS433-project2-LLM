@@ -1,0 +1,60 @@
+{
+  "checkpoint": "base:d12_exp92_seed123_6000_base:6000",
+  "checkpoint_uid": "af5c99fb0acf4851ab9e9ed8c7164168",
+  "optimizer_updates": 6000,
+  "tokens": 3145728000,
+  "packed_source_tokens": {
+    "finemath": 1629280340,
+    "codeparrot": 1516447660
+  },
+  "packed_source_proportions": {
+    "finemath": 0.5179342714945475,
+    "codeparrot": 0.4820657285054525
+  },
+  "nominal_mixture": {
+    "finemath": 0.3,
+    "codeparrot": 0.7
+  },
+  "validation_bpb": 0.6238494447765067,
+  "minimum_validation_bpb": 0.6210131954984267,
+  "source_epochs": {
+    "finemath": 5,
+    "codeparrot": 9
+  },
+  "training_seconds": 20116.881959199905,
+  "peak_allocated_gpu_memory_mib": 15885.52,
+  "cumulative_flops": 2.434327350607872e+18,
+  "wall_seconds_including_preflight_and_evaluation": 21100.292104005814,
+  "comparison_to_exp86": {
+    "reference_model": "base:d12_exp82_seed123_base:5040",
+    "reference_score": 0.012704081632653061,
+    "score_change_points": 0.4999999999999998,
+    "subsets": {
+      "code/mbpp_easy": {
+        "reference_accuracy": 0.0,
+        "accuracy": 0.0,
+        "change_points": 0.0
+      },
+      "code/python_math": {
+        "reference_accuracy": 0.0,
+        "accuracy": 0.0,
+        "change_points": 0.0
+      },
+      "math/arithmetic": {
+        "reference_accuracy": 0.01,
+        "accuracy": 0.03,
+        "change_points": 1.9999999999999998
+      },
+      "math/gsm8k_easy": {
+        "reference_accuracy": 0.04081632653061224,
+        "accuracy": 0.04081632653061224,
+        "change_points": 0.0
+      }
+    }
+  },
+  "file_sha256": {
+    "/scratch/samaha/nanochat/base_checkpoints/d12_exp92_seed123_6000_base/model_006000.pt": "6642c280fbfed6706bf4cd12f5e3d30d64162174d1e6c717b923795a9aba68f4",
+    "/scratch/samaha/nanochat/base_checkpoints/d12_exp92_seed123_6000_base/meta_006000.json": "d35938d01ffbc0fa9a31842ecb4e167f3646eba2a7e0754f917c71a0cb1f6f6c",
+    "/scratch/samaha/nanochat/base_checkpoints/d12_exp92_seed123_6000_base/optim_006000_rank0.pt": "9f32164997d4ffd0f8335cddc4ca9f444e7878ae6fae2eec4b8ca17d2de4b69c"
+  }
+}

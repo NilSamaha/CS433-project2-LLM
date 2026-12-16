@@ -1,0 +1,368 @@
+{
+  "checkpoint": "rl:d12_exp92_seed123_6000_code_rl_2p5m:49",
+  "checkpoint_uid": "94cd296e5a17467080fac54a0417cbf2",
+  "parent": "rl:d12_exp92_seed123_6000_math_rl_30m:776",
+  "optimizer_updates": 49,
+  "realized_tokens": {
+    "math_tokens": 0.0,
+    "code_tokens": 2542209.0
+  },
+  "new_stage_flops": 2746206790030464.0,
+  "rollout_flops": 621816381156480.0,
+  "cumulative_flops": 2.4894372217364654e+18,
+  "budget_fraction": 0.8298124072454884,
+  "validation_bpb": null,
+  "minimum_validation_bpb": null,
+  "training_reward_updates": [
+    {
+      "step": 1,
+      "domain": "code",
+      "reward_rounded": 0.055,
+      "elapsed_seconds_rounded": 30
+    },
+    {
+      "step": 2,
+      "domain": "code",
+      "reward_rounded": 0.156,
+      "elapsed_seconds_rounded": 42
+    },
+    {
+      "step": 3,
+      "domain": "code",
+      "reward_rounded": 0.18,
+      "elapsed_seconds_rounded": 52
+    },
+    {
+      "step": 4,
+      "domain": "code",
+      "reward_rounded": 0.09,
+      "elapsed_seconds_rounded": 66
+    },
+    {
+      "step": 5,
+      "domain": "code",
+      "reward_rounded": 0.039,
+      "elapsed_seconds_rounded": 84
+    },
+    {
+      "step": 6,
+      "domain": "code",
+      "reward_rounded": 0.027,
+      "elapsed_seconds_rounded": 101
+    },
+    {
+      "step": 7,
+      "domain": "code",
+      "reward_rounded": 0.066,
+      "elapsed_seconds_rounded": 118
+    },
+    {
+      "step": 8,
+      "domain": "code",
+      "reward_rounded": 0.117,
+      "elapsed_seconds_rounded": 134
+    },
+    {
+      "step": 9,
+      "domain": "code",
+      "reward_rounded": 0.066,
+      "elapsed_seconds_rounded": 152
+    },
+    {
+      "step": 10,
+      "domain": "code",
+      "reward_rounded": 0.082,
+      "elapsed_seconds_rounded": 171
+    },
+    {
+      "step": 11,
+      "domain": "code",
+      "reward_rounded": 0.082,
+      "elapsed_seconds_rounded": 186
+    },
+    {
+      "step": 12,
+      "domain": "code",
+      "reward_rounded": 0.113,
+      "elapsed_seconds_rounded": 200
+    },
+    {
+      "step": 13,
+      "domain": "code",
+      "reward_rounded": 0.172,
+      "elapsed_seconds_rounded": 219
+    },
+    {
+      "step": 14,
+      "domain": "code",
+      "reward_rounded": 0.117,
+      "elapsed_seconds_rounded": 236
+    },
+    {
+      "step": 15,
+      "domain": "code",
+      "reward_rounded": 0.055,
+      "elapsed_seconds_rounded": 253
+    },
+    {
+      "step": 16,
+      "domain": "code",
+      "reward_rounded": 0.117,
+      "elapsed_seconds_rounded": 269
+    },
+    {
+      "step": 17,
+      "domain": "code",
+      "reward_rounded": 0.102,
+      "elapsed_seconds_rounded": 281
+    },
+    {
+      "step": 18,
+      "domain": "code",
+      "reward_rounded": 0.121,
+      "elapsed_seconds_rounded": 296
+    },
+    {
+      "step": 19,
+      "domain": "code",
+      "reward_rounded": 0.062,
+      "elapsed_seconds_rounded": 318
+    },
+    {
+      "step": 20,
+      "domain": "code",
+      "reward_rounded": 0.238,
+      "elapsed_seconds_rounded": 336
+    },
+    {
+      "step": 21,
+      "domain": "code",
+      "reward_rounded": 0.078,
+      "elapsed_seconds_rounded": 351
+    },
+    {
+      "step": 22,
+      "domain": "code",
+      "reward_rounded": 0.172,
+      "elapsed_seconds_rounded": 368
+    },
+    {
+      "step": 23,
+      "domain": "code",
+      "reward_rounded": 0.086,
+      "elapsed_seconds_rounded": 380
+    },
+    {
+      "step": 24,
+      "domain": "code",
+      "reward_rounded": 0.113,
+      "elapsed_seconds_rounded": 397
+    },
+    {
+      "step": 25,
+      "domain": "code",
+      "reward_rounded": 0.195,
+      "elapsed_seconds_rounded": 414
+    },
+    {
+      "step": 26,
+      "domain": "code",
+      "reward_rounded": 0.156,
+      "elapsed_seconds_rounded": 430
+    },
+    {
+      "step": 27,
+      "domain": "code",
+      "reward_rounded": 0.098,
+      "elapsed_seconds_rounded": 452
+    },
+    {
+      "step": 28,
+      "domain": "code",
+      "reward_rounded": 0.156,
+      "elapsed_seconds_rounded": 466
+    },
+    {
+      "step": 29,
+      "domain": "code",
+      "reward_rounded": 0.039,
+      "elapsed_seconds_rounded": 484
+    },
+    {
+      "step": 30,
+      "domain": "code",
+      "reward_rounded": 0.141,
+      "elapsed_seconds_rounded": 503
+    },
+    {
+      "step": 31,
+      "domain": "code",
+      "reward_rounded": 0.09,
+      "elapsed_seconds_rounded": 521
+    },
+    {
+      "step": 32,
+      "domain": "code",
+      "reward_rounded": 0.184,
+      "elapsed_seconds_rounded": 539
+    },
+    {
+      "step": 33,
+      "domain": "code",
+      "reward_rounded": 0.066,
+      "elapsed_seconds_rounded": 554
+    },
+    {
+      "step": 34,
+      "domain": "code",
+      "reward_rounded": 0.176,
+      "elapsed_seconds_rounded": 566
+    },
+    {
+      "step": 35,
+      "domain": "code",
+      "reward_rounded": 0.109,
+      "elapsed_seconds_rounded": 585
+    },
+    {
+      "step": 36,
+      "domain": "code",
+      "reward_rounded": 0.082,
+      "elapsed_seconds_rounded": 602
+    },
+    {
+      "step": 37,
+      "domain": "code",
+      "reward_rounded": 0.133,
+      "elapsed_seconds_rounded": 616
+    },
+    {
+      "step": 38,
+      "domain": "code",
+      "reward_rounded": 0.148,
+      "elapsed_seconds_rounded": 628
+    },
+    {
+      "step": 39,
+      "domain": "code",
+      "reward_rounded": 0.16,
+      "elapsed_seconds_rounded": 642
+    },
+    {
+      "step": 40,
+      "domain": "code",
+      "reward_rounded": 0.125,
+      "elapsed_seconds_rounded": 653
+    },
+    {
+      "step": 41,
+      "domain": "code",
+      "reward_rounded": 0.113,
+      "elapsed_seconds_rounded": 669
+    },
+    {
+      "step": 42,
+      "domain": "code",
+      "reward_rounded": 0.125,
+      "elapsed_seconds_rounded": 686
+    },
+    {
+      "step": 43,
+      "domain": "code",
+      "reward_rounded": 0.109,
+      "elapsed_seconds_rounded": 706
+    },
+    {
+      "step": 44,
+      "domain": "code",
+      "reward_rounded": 0.105,
+      "elapsed_seconds_rounded": 721
+    },
+    {
+      "step": 45,
+      "domain": "code",
+      "reward_rounded": 0.117,
+      "elapsed_seconds_rounded": 738
+    },
+    {
+      "step": 46,
+      "domain": "code",
+      "reward_rounded": 0.113,
+      "elapsed_seconds_rounded": 753
+    },
+    {
+      "step": 47,
+      "domain": "code",
+      "reward_rounded": 0.129,
+      "elapsed_seconds_rounded": 764
+    },
+    {
+      "step": 48,
+      "domain": "code",
+      "reward_rounded": 0.199,
+      "elapsed_seconds_rounded": 776
+    },
+    {
+      "step": 49,
+      "domain": "code",
+      "reward_rounded": 0.16,
+      "elapsed_seconds_rounded": 794
+    }
+  ],
+  "training_reward_precision": "Fixed logger step means rounded to three decimals",
+  "training_seconds_rounded": 794,
+  "wall_seconds_including_evaluation": 874.7056736946106,
+  "score": 0.3408483778126635,
+  "parent_score": 0.34049973835688124,
+  "score_change_points": 0.03486394557822847,
+  "subsets": {
+    "code/mbpp_easy": {
+      "accuracy": 0.10989010989010989,
+      "parent_accuracy": 0.10989010989010989,
+      "change_points": 0.0
+    },
+    "code/python_math": {
+      "accuracy": 0.375,
+      "parent_accuracy": 0.355,
+      "change_points": 2.0000000000000018
+    },
+    "math/arithmetic": {
+      "accuracy": 0.62,
+      "parent_accuracy": 0.625,
+      "change_points": -0.5000000000000004
+    },
+    "math/gsm8k_easy": {
+      "accuracy": 0.2585034013605442,
+      "parent_accuracy": 0.272108843537415,
+      "change_points": -1.3605442176870763
+    }
+  },
+  "comparison_to_exp86": {
+    "reference_model": "rl:d12_exp84_exp83control_code_rl_2p5m",
+    "reference_score": 0.38795656724228156,
+    "score_change_points": -4.710818942961803,
+    "subsets": {
+      "code/mbpp_easy": {
+        "reference_accuracy": 0.0989010989010989,
+        "accuracy": 0.10989010989010989,
+        "change_points": 1.0989010989010992
+      },
+      "code/python_math": {
+        "reference_accuracy": 0.405,
+        "accuracy": 0.375,
+        "change_points": -3.0000000000000027
+      },
+      "math/arithmetic": {
+        "reference_accuracy": 0.735,
+        "accuracy": 0.62,
+        "change_points": -11.5
+      },
+      "math/gsm8k_easy": {
+        "reference_accuracy": 0.3129251700680272,
+        "accuracy": 0.2585034013605442,
+        "change_points": -5.4421768707483
+      }
+    }
+  },
+  "pipeline_wall_seconds_including_startup": 25037.717952013016
+}

@@ -4,7 +4,7 @@ Team RN · EPFL CS-433 Machine Learning, Project 2
 
 We train language models from scratch for mathematics and Python programming under a **3 × 10¹⁸ FLOP training budget per submitted model**. Our study examines pretraining data allocation, SFT learning-rate schedules, and the effect of successive math and code RL stages.
 
-[Read the report](report/main.pdf) · [Results index](results/index.csv) · [Course handout](project_description_BuildYourOwnLLM.pdf)
+[Read the report](report/main.pdf) · [Validation results](results/) · [Course handout](project_description_BuildYourOwnLLM.pdf)
 
 ## Results
 
@@ -99,27 +99,11 @@ Confirm that packaging reports no data warnings, source descriptions and team de
 
 ## Report and experimental evidence
 
-The report source, bibliography, figure sources, and derived tables are in `report/`. The compact ledger excerpts used by Figure 3 are in `report/evidence/`. Official validation JSONs, including negative results, are in `results/`; `results/index.csv` provides a lookup table.
+The compiled report is available at [report/main.pdf](report/main.pdf). The LaTeX sources, figure-generation files, and working notes are maintained locally. Only the compiled paper is published in the report directory.
 
-Rebuild the numerical figure inputs with Python's standard library.
+Official validation JSONs, including negative results, are in `results/`. The training implementation, experiment runners, and configurations document the reported recipes. The report explains the compute accounting, experimental controls, and limitations.
 
-```bash
-python3 -B report/plot_figure1.py --csv-only
-python3 -B report/plot_figure2.py --csv-only
-python3 -B report/plot_figure3.py --data-only
-python3 -B report/exploration.py
-```
-
-`exploration.py` uses the recorded Git history and experiment branches to reconstruct the documented compute subtotal. Use a full clone containing those commits. Its output distinguishes recorded increments and estimates from rounded logs. The project-wide total remains subject to reconciliation of missing or repeated runs.
-
-With [Tectonic](https://tectonic-typesetting.github.io/) installed, omit the figure scripts' data-only flags to rebuild their PDFs. Build the paper with the supplied course template files.
-
-```bash
-cd report
-tectonic main.tex
-```
-
-Additional SFT/RL diagnostics can use privately archived records through their explicit input options. Default figure generation uses the public evidence included here. Raw diagnostic outputs and internal research notes are preserved in a private archive outside the repository.
+Raw diagnostic outputs and internal research notes are preserved in a private archive outside the repository.
 
 ## Code structure
 
@@ -136,6 +120,7 @@ Additional SFT/RL diagnostics can use privately archived records through their e
 | `runs/baseline.sh`, `runs/smoke_cpu.sh` | Course baseline and setup smoke test |
 | `runs/exp*.sh`, `configs/` | Experimental recipes and configurations |
 | `tasks/`, `solvers/`, `data/val/` | Course task definitions, fixed solver, and validation suite |
+| `report/main.pdf` | Compiled project report |
 | `tests/` | Training-data, accounting, and orchestration regression tests |
 
 To run the focused reproduction tests in an installed environment, use `python -B -m unittest tests.test_experiment_runner tests.test_sft_token_census tests.test_exp83_refinement`.

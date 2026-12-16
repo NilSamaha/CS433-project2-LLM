@@ -1,9 +1,4 @@
-/build/
-*.aux
-*.bbl
-*.blg
-*.log
-*.out
-*.synctex.gz
-*.fls
-*.fdb_latexmk
+# Keep report sources and working files local.
+*
+!.gitignore
+!main.pdf

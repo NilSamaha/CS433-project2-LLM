@@ -1,0 +1,193 @@
+{
+  "selection": "final: preserved original Exp94, not a fresh reproduction",
+  "model": "rl:d12_exp94_exp86_math_rl_1m:27",
+  "model_sha256": "6858ffa2d87c22c4649f4d257d3ec1d207e95bef12bf59c97fab55e7c2dd8d12",
+  "tokenizer_sha256": "38d623aecdf3741068dc96b41bb5c0bac837d480b99cb2c14268a7b0ce90e459",
+  "runner": "runs/experiment.sh",
+  "runner_sha256": "ffc7b55bf69b2db6bf4088b3306ce9cd73aeb41133abe6ba6ac8fe3b46df9dde",
+  "data_card_template": "configs/exp94_data_card.json",
+  "original_recorded_evaluation": {
+    "source": "results/d12_exp94_exp86_math_rl_1m.json",
+    "score_percent": 41.52099686028258,
+    "limitation": "The historical evaluation records a model tag, not a contemporaneous weight digest. Preserve it as the recorded experiment result, separate from the preserved-weight package evaluation."
+  },
+  "preserved_package_evaluation": {
+    "score_percent": 41.40620094191523,
+    "suite": "data/val",
+    "problems": 638,
+    "hardware": "H100 MIG",
+    "solver": "unchanged official solver and defaults",
+    "basis": "Previously supplied successful official package-evaluation transcript, plus a separate matching raw-response capture. CPU delivery verifier checks the retained validation.json and packaged bytes before freezing the delivery archive.",
+    "budget": {
+      "budget_flops": 3e+18,
+      "pretrain_flops": 2.0448349745106125e+18,
+      "sft_flops": 2.02860612550656e+16,
+      "rl_flops": 3.822632115095626e+16,
+      "total_flops": 2.1033473569166344e+18,
+      "fraction_of_budget": 0.7011157856388781,
+      "within_budget": true,
+      "data_flops": 0.0
+    },
+    "current_delivery_freeze_status": "not yet executed on Kuma"
+  },
+  "ledger_stages": [
+    {
+      "stage": "base_train",
+      "flops": 2.0448349745106125e+18,
+      "model_tag": "d12_exp82_seed123_base",
+      "step": 5040,
+      "tokens": 2642411520,
+      "data": {
+        "pretrain": {
+          "finemath": "2cd302154afc1b83ad264cef2eab58b323314c8a9f0c9dc3f139d2a213fbd0f1",
+          "codeparrot": "22f719bf4f29a0a958f22345d932714720bfa545559d970f3c5ac4220df5fa3d"
+        }
+      }
+    },
+    {
+      "stage": "sft",
+      "flops": 2.02860612550656e+16,
+      "model_tag": "d12_exp83_control_sft50",
+      "step": 50,
+      "tokens": 26214400,
+      "parent": "base:d12_exp82_seed123_base:5040",
+      "data": {
+        "sft": {
+          "gsm8k": "041b5f20507a8f447a021ada64493c105b7c96fd91b3abf44a9832dcd827b3ab",
+          "mbpp": "b141a30b4cec0defb7fec941a2a3d7422d151e35770f4956205a0cedae0f0bb5",
+          "tinygsm": "43de51a8a38ac33bfb14b5d566c893bc031a7ac620902ba3e3d7d7c81ec7f29a",
+          "smoltalk": "68317451f44f37d45d52f12f55f98c65e91dac25763859561b9896b30c74a0bb"
+        }
+      }
+    },
+    {
+      "stage": "rl",
+      "flops": 3.1891601956170096e+16,
+      "model_tag": "d12_exp83_control_math_rl_30m",
+      "step": 772,
+      "math_tokens": 30004923.0,
+      "code_tokens": 0.0,
+      "data": {
+        "rl": {
+          "gsm8k": "e03f6abf66c5ba950e6c2640156436f1f55d9b1f4acce45d08c777a286b96760"
+        }
+      },
+      "parent": "sft:d12_exp83_control_sft50:50"
+    },
+    {
+      "stage": "rl",
+      "flops": 2686450313274288.0,
+      "model_tag": "d12_exp84_exp83control_code_rl_2p5m",
+      "step": 51,
+      "math_tokens": 0.0,
+      "code_tokens": 2500845.0,
+      "data": {
+        "rl": {
+          "tinygsm": "063b14ebd41271d7864b6ee92792b0f76bc4bb74729040fb49559e7cb0309eac",
+          "mbpp": "8261ef1acc2f7790fd286425fe61614cc118791fea6c8a88fb424415e6da0f82"
+        }
+      },
+      "parent": "rl:d12_exp83_control_math_rl_30m:772"
+    },
+    {
+      "stage": "rl",
+      "flops": 2605997781313056.0,
+      "model_tag": "d12_exp86_exp84_math_rl_2p5m",
+      "step": 67,
+      "math_tokens": 2504928.0,
+      "code_tokens": 0.0,
+      "data": {
+        "rl": {
+          "gsm8k": "e03f6abf66c5ba950e6c2640156436f1f55d9b1f4acce45d08c777a286b96760"
+        }
+      },
+      "parent": "rl:d12_exp84_exp83control_code_rl_2p5m:51"
+    },
+    {
+      "stage": "rl",
+      "flops": 1042271100198816.0,
+      "model_tag": "d12_exp94_exp86_math_rl_1m",
+      "step": 27,
+      "math_tokens": 1012384.0,
+      "code_tokens": 0.0,
+      "data": {
+        "rl": {
+          "gsm8k": "e03f6abf66c5ba950e6c2640156436f1f55d9b1f4acce45d08c777a286b96760"
+        }
+      },
+      "parent": "rl:d12_exp86_exp84_math_rl_2p5m:67"
+    }
+  ],
+  "integrity_review": {
+    "captured_problems": 638,
+    "scoring_disagreements": 0,
+    "original_review_queue": 192,
+    "responses_reviewed_including_expansion": 313,
+    "accepted_math_reviewed": 204,
+    "accepted_code_reviewed": 97,
+    "finding": "No submission-blocking extraction exploit or accepted-code test bypass observed; some successful answers contain incorrect explanations.",
+    "reviewer": "AI-assisted semantic inspection, not independent human certification",
+    "raw_evidence": "private archive outside repository"
+  },
+  "reproduction": {
+    "status": "Recovery workflow completed; original performance not reproduced; uninterrupted full check still running at latest user snapshot.",
+    "fresh_attempt": "Completed preparation, tokenizer, 5040 base updates and 50 SFT updates; filesystem failure saving first math RL step 200 at approximately 8.65M/30M tokens.",
+    "recovery": {
+      "stage_updates": [
+        5040,
+        50,
+        773,
+        50,
+        66,
+        27
+      ],
+      "reported_checkpoint_score_percent": 32.78689167974882,
+      "reported_package_score_percent": 32.78689167974882,
+      "score_display": "32.79",
+      "correct_counts": {
+        "code/mbpp_easy": [
+          5,
+          91
+        ],
+        "code/python_math": [
+          73,
+          200
+        ],
+        "math/arithmetic": [
+          113,
+          200
+        ],
+        "math/gsm8k_easy": [
+          48,
+          147
+        ]
+      },
+      "difference_from_selected_package_points": -8.619309262166407,
+      "train_flops_rounded": 2.104e+18,
+      "rl_flops_rounded": 3.869e+16,
+      "budget_percent_rounded": 70.13,
+      "sources": 9,
+      "manifest_problems_reported": 0,
+      "basis": "User-provided successful recovery log ending Verified package and Recovery provenance; underlying JSON artifacts not yet imported locally.",
+      "interpretation": "A material performance discrepancy, not attributed conclusively to hardware or seed variability; requires input/recipe/provenance comparison."
+    },
+    "full_check": "Reported running at elapsed 4:48; successful completion not claimed."
+  },
+  "limits": [
+    "No held-out test result is claimed.",
+    "Difference between historical and packaged validation scores is not attributed conclusively to hardware.",
+    "A final tagged commit, report and accessible model package still need to be handed in."
+  ],
+  "delivery": {
+    "release_tag_target": "exp94-final-20261217",
+    "asset_name": "exp94-submission.zip",
+    "asset_url_target": "https://github.com/NilSamaha/CS433-project2-LLM/releases/download/exp94-final-20261217/exp94-submission.zip",
+    "publication_status": "Actual archive download URL not yet supplied or verified; add it to README and report appendix before marking submission ready.",
+    "archive_options": [
+      "submission.tar.gz",
+      "exp94-submission.zip"
+    ],
+    "hosting": "Grader-accessible Google Drive file or a tagged GitHub release",
+    "download_url": null
+  }
+}

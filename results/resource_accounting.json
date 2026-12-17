@@ -1,0 +1,65 @@
+{
+  "compiled_at_utc": "2026-12-17T00:45:14.843116+00:00",
+  "scope": "Evidence available locally at compilation, not a live complete scheduler or billing export.",
+  "selected_lineage": "rl:d12_exp94_exp86_math_rl_1m:27",
+  "recorded_distinct_training_stages": 177,
+  "recorded_training_flops_including_selected": "52060216825430425910.0",
+  "selected_training_flops": "2103347356916634356.0",
+  "recorded_exploration_flops_excluding_selected": "49956869468513791554.0",
+  "recorded_training_flops_by_stage": {
+    "pretrain": "48634947019261083600",
+    "sft": "1636864522847256582.0",
+    "rl": "1788405283322085728.0"
+  },
+  "completed_fresh_base_and_sft_estimated_flops": "2065121035765678100",
+  "estimated_exploration_flops_including_fresh_base_sft": "52021990504279469654.0",
+  "estimate_basis": "Fresh base/SFT completion and fixed iteration counts were reported; their cost is estimated from the same architecture, sequence length, batch size and original base/SFT stage costs. No current fresh checkpoint ledger has been imported into this local accounting snapshot.",
+  "stage_table": "results/resource_accounting.csv",
+  "stage_table_sha256": "5cf562c804b7341942b253e4927be790fabff7fac1e6bc5e6c5ee67ca1dbc00a",
+  "deduplication": "Historical reconstruction counts shared stage work once and independent runs separately. It is not an exhaustive UID census of all cluster roots. Intermediate saves are not counted as independent complete stages.",
+  "historical_resource_hours": {
+    "period_start": "2026-12-01",
+    "period_end": "2026-12-15",
+    "kuma_gpu_hours": 182.69,
+    "jed_cpu_hours": 3.04,
+    "scope": "Previously reported course-account snapshot including overhead; not refreshed through submission cutoff.",
+    "later_observed_jobs": [
+      {
+        "gpus": 1,
+        "observed_elapsed_seconds": 16994,
+        "basis": "User-provided running snapshot 4:43:14 before subsequent save failure.",
+        "role": "interrupted fresh attempt"
+      },
+      {
+        "gpus": 1,
+        "observed_elapsed_seconds": 3636,
+        "basis": "User-provided recovery snapshot 1:00:36 shortly before successful recovery completion.",
+        "role": "completed recovery"
+      },
+      {
+        "gpus": 1,
+        "observed_elapsed_seconds": 288,
+        "basis": "User-provided full-check running snapshot 0:04:48.",
+        "role": "ongoing uninterrupted full check"
+      }
+    ],
+    "observed_gpu_hour_lower_bound_including_these_later_jobs": 188.5,
+    "lower_bound_limitations": "Approximate lower bound from the reported historical 182.69-hour snapshot plus three nonoverlapping later single-GPU elapsed observations (5.8106 hours). Subsequent runtime, other later evaluations/audits and historical peak concurrency remain unverified."
+  },
+  "pending_or_excluded_costs": [
+    "Interrupted first-RL work through step 200, whose complete final FLOP total was not saved.",
+    "Exact reconciliation of the completed recovery RL against its final ledger; the rounded log estimate is identified separately.",
+    "Training and allocation overhead for the currently running uninterrupted full-check job.",
+    "Unrecorded failed attempts, CPU data preparation, diagnostic inference, and later scheduler costs outside the historical hours snapshot."
+  ],
+  "data_selection_flops": 0,
+  "budget_scope": "Only the selected original weight lineage is charged to the submitted-model budget. Exploration/reproduction work is reported separately per handout FAQ C.",
+  "completed_recovery_rl_flops_estimated_from_rounded_log": "3.869E+16",
+  "estimated_exploration_flops_including_completed_recovery": "52060680504279469654.0",
+  "recovery_estimate_basis": "Successful user-provided recovery log reports C_RL=3.869e16, rounded. This is additional new RL work only; the inherited fresh base/SFT remains counted once. Exact recovered ledger has not yet been imported locally.",
+  "observed_gpu_concurrency": {
+    "latest_user_snapshot": 2,
+    "basis": "Recovery job 5357865 and full-check job 5358602 were both running in the supplied squeue output; recovery later disappeared after completing.",
+    "historical_peak": "At least 2; maximum across the entire project not established."
+  }
+}

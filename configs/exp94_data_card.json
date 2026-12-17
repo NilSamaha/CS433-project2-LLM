@@ -1,6 +1,6 @@
 {
   "team": "RN",
-  "notes": "Standard catalog pipeline with exact deduplication and validation decontamination. No model-based selection. Four FineWeb shards train the fixed tokenizer only. Pretraining weights are nominal mixture settings. SFT replays the Exp83 Control plan built from a CPU reconstruction of the first 50 original-loader steps. Fixed RL uses separate 30M math, 2.5M code, 2.5M math and 1M math stages. Targets can be exceeded by the last update.",
+  "notes": "Standard catalog pipeline with exact deduplication and validation decontamination. No model-based selection (C_data=0). Four FineWeb shards train the fixed tokenizer only. Pretraining uses nominal FineMath/CodeParrot mixture weights of 30/70. The selected original checkpoint used the Exp83 Control packed SFT inventory with inherited pretrained optimizer state. The reproduction regenerates an equivalent inventory from a training-only CPU replay of the first 50 original-loader updates. Fixed RL uses four distinct stages: 30M math, 2.5M code, 2.5M math and 1M math tokens. Targets can be exceeded by the last update. The selected submission is the preserved original Exp94, step 27; fresh reproduction remains unverified at the submission-preparation cutoff.",
   "sources": [
     {"name": "finemath", "how_used": "Pretraining, 30% target share."},
     {"name": "codeparrot", "how_used": "Pretraining, 70% target share."},

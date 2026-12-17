@@ -1,6 +1,6 @@
 # Compute Allocation and Skill Retention in Language Models for Math and Code
 
-Team RN · EPFL CS-433 Machine Learning, Project 2
+Team RN · Raphael Dib Nehme, Nil Samaha· EPFL CS-433 Machine Learning, Project 2
 
 We train language models from scratch for mathematics and Python programming under a **3 × 10¹⁸ FLOP training budget per submitted model**. Our study examines pretraining data allocation, SFT learning-rate schedules, and the effect of successive math and code RL stages.
 
@@ -14,9 +14,12 @@ Validation uses the fixed course solver on 638 problems. The overall score is th
 |---|---:|---:|---:|
 | Reproduced course baseline | 6.01% | 1.057 × 10¹⁸ | 35.23% |
 | Exp86, audited fallback | 41.16% | 2.102 × 10¹⁸ | 70.08% |
-| Exp94, leading submission candidate | **41.52%** | **2.103 × 10¹⁸** | **70.11%** |
+| Exp94, selected original checkpoint, recorded experiment | **41.5210%** | **2.103 × 10¹⁸** | **70.11%** |
+| Same preserved Exp94 checkpoint, verified package evaluation on H100 MIG | **41.4062%** | **2.103 × 10¹⁸** | **70.11%** |
 
-These are original validation results. Exp94 adds a 1M-token math RL stage to Exp86. Its 0.36-point gain is inconclusive under validation uncertainty. Final selection awaits the Exp94 integrity review and completion of the fresh reproduction run.
+The final submission selects the **original preserved Exp94 checkpoint, step 27**, not a newly trained reproduction. Its model SHA256 is `6858ffa2d87c22c4649f4d257d3ec1d207e95bef12bf59c97fab55e7c2dd8d12`. The recorded experiment and the later packaged evaluation are separate runs; neither score is a hidden-test result. The later evaluation used the fixed course solver on H100 MIG. It changed five Arithmetic and three GSM8K correct-answer counts relative to the original, with unchanged coding totals. The cause of the difference has not been isolated.
+
+Exp94 adds a 1M-token math RL stage to Exp86. Its recorded 0.36-point gain is inconclusive under validation uncertainty. Inspection of the captured Exp94 responses found no submission-blocking extraction or test-bypass issue; some correct numerical answers had flawed explanations. The selection and evidence limits are recorded in [the submission record](results/selected_exp94_submission.json).
 
 Our main observations are as follows.
 
@@ -97,11 +100,30 @@ python -m scripts.evaluate --submission /path/to/new/submission
 
 Confirm that packaging reports no data warnings, source descriptions and team details are complete, and the official evaluation reports `OK, within budget`. Submit one selected checkpoint with its tokenizer, ledger, data manifest, data card, runner, and submission manifest, together with the corresponding tagged code revision and report.
 
+Packaging completes with no data warnings, complete source descriptions and team details, and an official evaluation status of `OK, within budget`.
+
+### Model weights and submission package
+
+Because the model weights exceed GitHub's file-size limit, the packaged submission is hosted separately on Google Drive:
+
+* **Download link:** [Exp94 Submission Package (Google Drive)](https://drive.google.com/drive/folders/1UN_kdTqBysMHO34daX2xqSTXZE8vYI3a?usp=sharing)
+* **Code tag:** `exp94-final-20261217`
+
+The archive contains `submission.json`, `experiment.sh`, `data_card.json`, `data_manifest.json`, and `policy/` (step-27 weights, metadata, and tokenizer). Raw research diagnostics are excluded from the package.
+
+```bash
+unzip exp94-submission.zip
+# Alternatively: tar -xzf submission.tar.gz
+python -m scripts.evaluate --submission submission/
+```
+
 ## Report and experimental evidence
 
 The compiled report is available at [report/main.pdf](report/main.pdf). The LaTeX sources, figure-generation files, and working notes are maintained locally. Only the compiled paper is published in the report directory.
 
 Official validation JSONs, including negative results, are in `results/`. The training implementation, experiment runners, and configurations document the reported recipes. The report explains the compute accounting, experimental controls, and limitations.
+
+[Resource accounting](results/resource_accounting.json) documents recorded exploration compute, estimates and their accounting cutoff.
 
 Raw diagnostic outputs and internal research notes are preserved in a private archive outside the repository.
 
